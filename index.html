@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <title>Chemical Tank Log - PAC & NaOCl</title>
+  <title>Chemical Tank Level & Consumption Monitoring</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <style>
     :root {
       --bg: #eef2f7;
@@ -14,105 +14,123 @@
       --muted: #64748b;
       --line: #e2e8f0;
       --navy-1: #172554;
-      --navy-2: #1d4ed8;
-      --green: #15803d;
-      --orange: #ea580c;
+      --navy-2: #1e40af;
+      --green: #16a34a;
+      --green-dark: #15803d;
+      --orange: #f97316;
+      --sky: #0284c7;
       --teal: #0f766e;
     }
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Tahoma, sans-serif; }
-    body { margin: 0; background: var(--bg); color: var(--ink); padding-bottom: 94px; -webkit-text-size-adjust: 100%; }
-    .container { max-width: 720px; margin: 0 auto; padding: 12px 12px 16px; }
+    body { margin: 0; background: var(--bg); color: var(--ink); padding-bottom: 92px; }
+    .container { max-width: 740px; margin: 0 auto; padding: 12px; }
     .header {
       background: linear-gradient(145deg, var(--navy-1), var(--navy-2));
-      color: #fff; padding: 18px 16px 16px; border-radius: 20px; margin-bottom: 12px;
-      box-shadow: 0 10px 24px rgba(23, 37, 84, 0.18);
+      color: #fff; padding: 18px 16px 16px; border-radius: 22px; margin-bottom: 12px;
+      box-shadow: 0 12px 28px rgba(23, 37, 84, 0.2);
     }
     .header-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
-    .header h1 { margin: 0; font-size: 19px; line-height: 1.25; font-weight: 700; }
-    .header .sub { font-size: 12.5px; opacity: 0.88; margin-top: 4px; }
-    .badge {
+    .header h1 { margin: 0; font-size: 20px; line-height: 1.22; font-weight: 800; }
+    .header .sub { font-size: 13px; opacity: 0.9; margin-top: 6px; line-height: 1.35; }
+    .date-pill-wrap { position: relative; flex-shrink: 0; }
+    .date-pill {
+      background: rgba(255,255,255,0.16); border: 1px solid rgba(255,255,255,0.28);
+      color: #fff; padding: 9px 14px; border-radius: 14px; font-weight: 700; font-size: 13px; white-space: nowrap;
+    }
+    .date-pill-wrap input[type="date"] {
+      position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer;
+    }
+    .status-pill {
       display: inline-flex; align-items: center; gap: 6px;
-      background: rgba(255,255,255,0.18); border: 1px solid rgba(255,255,255,0.22);
-      padding: 5px 11px; border-radius: 999px; font-size: 12px; font-weight: 600; margin-top: 10px;
+      background: rgba(15, 118, 110, 0.45); border: 1px solid rgba(255,255,255,0.22);
+      padding: 5px 12px; border-radius: 999px; font-size: 12.5px; font-weight: 700; margin-top: 12px;
     }
-    .shift-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; }
+    .shift-box {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 14px;
+      background: rgba(15, 23, 42, 0.28); padding: 5px; border-radius: 16px;
+    }
     .shift-btn {
-      border: 1px solid rgba(255,255,255,0.28); background: rgba(255,255,255,0.12);
-      color: #fff; padding: 10px 8px; border-radius: 12px; cursor: pointer; font-weight: 700; font-size: 13px;
-      line-height: 1.25; transition: 0.15s ease;
+      border: none; background: transparent; color: rgba(255,255,255,0.88);
+      padding: 9px 8px; border-radius: 12px; cursor: pointer; font-weight: 700; font-size: 13.5px; line-height: 1.25;
     }
-    .shift-btn.active { background: #fff; color: var(--navy-1); border-color: #fff; box-shadow: 0 4px 12px rgba(0,0,0,0.12); }
-    .date-wrap { margin-top: 10px; }
-    input[type="date"], input[type="number"], input[type="text"] {
-      width: 100%; border: 1px solid #cbd5e1; border-radius: 10px; font-size: 14px; background: #fff; color: var(--ink);
-    }
-    .date-wrap input[type="date"] {
-      height: 42px; padding: 0 12px; border: none; border-radius: 12px; font-weight: 600;
-      text-align: center; -webkit-appearance: none; appearance: none;
-    }
+    .shift-btn.active { background: #fff; color: var(--navy-1); box-shadow: 0 3px 10px rgba(0,0,0,0.15); }
     .tabs {
-      display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px;
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px;
       background: #e2e8f0; padding: 4px; border-radius: 14px; margin-bottom: 12px;
     }
     .tab {
-      border: none; background: transparent; padding: 9px 6px; border-radius: 10px;
+      border: none; background: transparent; padding: 9px 4px; border-radius: 10px;
       font-weight: 700; font-size: 13px; color: #475569; cursor: pointer;
     }
     .tab.active { background: #fff; color: var(--navy-1); box-shadow: 0 2px 6px rgba(15,23,42,0.08); }
     .card {
-      background: var(--card); border-radius: 18px; overflow: hidden; margin-bottom: 12px;
-      box-shadow: 0 4px 14px rgba(15,23,42,0.05); border: 1px solid rgba(226,232,240,0.9);
+      background: var(--card); border-radius: 20px; overflow: hidden; margin-bottom: 14px;
+      box-shadow: 0 6px 18px rgba(15,23,42,0.06); border: 1px solid #e2e8f0;
     }
-    .card-body { padding: 14px; }
-    .tank-banner {
-      display: flex; justify-content: space-between; align-items: center;
-      padding: 10px 14px; color: #fff; font-weight: 700; font-size: 14px;
+    .card-pad { padding: 16px; }
+    .tank-bar { display: grid; grid-template-columns: 1fr 1fr; color: #fff; font-weight: 800; font-size: 14px; }
+    .tank-bar .left { padding: 11px 14px; display: flex; align-items: center; }
+    .tank-bar .right { padding: 11px 14px; display: flex; align-items: center; justify-content: flex-end; font-variant-numeric: tabular-nums; }
+    .pac-bar .left { background: var(--orange); }
+    .pac-bar .right { background: var(--green); }
+    .naocl-bar .left { background: var(--orange); }
+    .naocl-bar .right { background: var(--sky); }
+    table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+    th {
+      padding: 10px 4px; color: #0f766e; font-weight: 800; font-size: 13px;
+      border-bottom: 1px solid var(--line); background: #f8fafc; text-align: center;
     }
-    .tank-banner.pac { background: linear-gradient(90deg, #ea580c, #16a34a); }
-    .tank-banner.naocl { background: linear-gradient(90deg, #0284c7, #0f766e); }
-    .table-wrap { overflow-x: auto; }
-    table { width: 100%; border-collapse: collapse; font-size: 13px; table-layout: fixed; }
-    th, td { padding: 9px 4px; border-bottom: 1px solid var(--line); text-align: center; vertical-align: middle; }
-    th { background: #f8fafc; color: #475569; font-weight: 700; font-size: 12px; }
-    th:nth-child(1), td:nth-child(1) { width: 16%; font-weight: 700; }
-    th:nth-child(2), td:nth-child(2) { width: 19%; color: #334155; font-variant-numeric: tabular-nums; }
-    th:nth-child(3), td:nth-child(3) { width: 29%; }
-    th:nth-child(4), td:nth-child(4) { width: 19%; font-weight: 700; color: #0f172a; font-variant-numeric: tabular-nums; }
-    th:nth-child(5), td:nth-child(5) { width: 17%; }
+    th.col-cons { color: var(--teal); }
+    td { padding: 10px 4px; border-bottom: 1px solid #f1f5f9; text-align: center; vertical-align: middle; font-variant-numeric: tabular-nums; }
+    .time-cell { font-weight: 800; font-size: 14.5px; color: var(--ink); width: 15%; }
+    .plan-cell { font-weight: 700; color: #334155; width: 14%; }
+    .actual-cell { width: 45%; }
+    .cons-cell { width: 26%; font-weight: 800; }
+    .stepper { display: inline-flex; align-items: center; gap: 5px; width: 100%; justify-content: center; }
+    .step-btn {
+      width: 30px; height: 36px; border-radius: 10px; border: 1px solid #cbd5e1;
+      background: #f8fafc; color: #0f172a; font-size: 18px; font-weight: 700; cursor: pointer; flex-shrink: 0;
+    }
     .actual-input {
-      width: 100%; max-width: 84px; height: 36px; padding: 0 6px; text-align: center;
-      border: 1.5px solid #cbd5e1; border-radius: 10px; font-weight: 700; font-variant-numeric: tabular-nums;
+      width: 82px; height: 38px; border: 1.5px solid #34d399; border-radius: 11px;
+      text-align: center; font-weight: 800; font-size: 14.5px; color: #047857; background: #fff;
     }
-    .actual-input:focus { outline: none; border-color: var(--navy-2); box-shadow: 0 0 0 3px rgba(37,99,235,0.14); }
-    .unload-chk { width: 20px; height: 20px; accent-color: var(--navy-2); cursor: pointer; }
-    .tank-footer {
+    .unload-tag {
+      display: inline-block; background: #fef3c7; color: #92400e; border: 1px solid #fde68a;
+      padding: 4px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 800; cursor: pointer;
+    }
+    .unload-tag.off { background: transparent; color: #94a3b8; border-color: #e2e8f0; font-weight: 600; }
+    .cons-val { color: #0284c7; font-weight: 800; }
+    .cons-alert { color: #dc2626; font-weight: 800; }
+    .summary-strip {
       display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
-      padding: 10px 14px; background: #f8fafc; font-size: 12.5px; color: #334155;
+      padding: 12px 14px; background: #f0fdf4; border-top: 1px solid #dcfce7; font-size: 13px; font-weight: 700;
     }
-    .pill { background: #e2e8f0; color: #334155; padding: 3px 9px; border-radius: 999px; font-weight: 700; font-size: 11.5px; }
-    .card h2 { margin: 0 0 10px; font-size: 15.5px; color: var(--navy-1); }
-    .row-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
-    label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 5px; font-weight: 600; }
-    .form-input { height: 40px; padding: 0 10px; }
-    .btn { border: none; padding: 10px 14px; border-radius: 12px; font-weight: 700; cursor: pointer; font-size: 13.5px; }
-    .btn-primary { background: var(--navy-2); color: #fff; }
-    .btn-success { background: var(--green); color: #fff; }
-    .btn-dark { background: #0f172a; color: #fff; }
-    .btn-light { background: #e2e8f0; color: var(--ink); }
+    .flag-badge { padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 800; }
+    .flag-over { background: #fee2e2; color: #dc2626; }
+    .flag-ok { background: #dcfce7; color: #15803d; }
+    .flag-wait { background: #e2e8f0; color: #475569; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+    label { display: block; font-size: 12px; color: var(--muted); font-weight: 700; margin-bottom: 4px; }
+    .input { width: 100%; height: 40px; border: 1px solid #cbd5e1; border-radius: 11px; padding: 0 10px; font-size: 14px; }
+    .btn { border: none; border-radius: 13px; padding: 10px 14px; font-weight: 800; font-size: 14px; cursor: pointer; }
+    .btn-green { background: linear-gradient(180deg, #16a34a, #15803d); color: #fff; }
+    .btn-dark { background: linear-gradient(180deg, #1e293b, #0f172a); color: #fff; }
+    .btn-blue { background: #2563eb; color: #fff; }
+    .btn-light { background: #e2e8f0; color: #0f172a; }
     .bottom-bar {
       position: fixed; left: 0; right: 0; bottom: 0;
-      background: rgba(255,255,255,0.94); backdrop-filter: blur(10px);
+      background: rgba(255,255,255,0.96); backdrop-filter: blur(10px);
       border-top: 1px solid var(--line); padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
-      display: flex; justify-content: center; gap: 10px; z-index: 50;
+      display: flex; justify-content: center; gap: 10px; z-index: 40;
     }
-    .bottom-bar .btn { flex: 1; max-width: 348px; height: 46px; font-size: 15px; border-radius: 13px; }
+    .bottom-bar .btn { flex: 1; max-width: 356px; height: 48px; font-size: 15.5px; }
     .hidden { display: none; }
     .toast {
       position: fixed; top: 14px; left: 50%; transform: translateX(-50%);
       background: #0f172a; color: #fff; padding: 10px 18px; border-radius: 999px;
-      font-size: 13px; font-weight: 600; z-index: 999; display: none; box-shadow: 0 8px 20px rgba(0,0,0,0.2);
+      font-size: 13px; font-weight: 700; display: none; z-index: 999;
     }
-    .small { font-size: 12px; color: var(--muted); line-height: 1.45; }
   </style>
 </head>
 <body>
@@ -121,117 +139,103 @@
     <div class="header">
       <div class="header-top">
         <div>
-          <h1>PAC &amp; NaOCl (Pretreatment)</h1>
-          <div class="sub">2-Shift Monitoring • Google Sheets Sync</div>
+          <h1>Chemical Tank Level &amp; Consumption Monitoring</h1>
+          <div class="sub">PAC &amp; NaOCl (Pretreatment) • 2-Shift Monitoring</div>
+        </div>
+        <div class="date-pill-wrap">
+          <div id="datePillText" class="date-pill">28 Dec BE 2569</div>
+          <input type="date" id="logDate" onchange="onDateChange()" />
         </div>
       </div>
-      <div id="statusBadge" class="badge">พร้อมบันทึก</div>
-      <div class="shift-row">
-        <button id="btnMorning" class="shift-btn active" onclick="setShift('MORNING')">กะเช้า<br><span style="font-weight:500;opacity:0.85;">07:00–19:00</span></button>
-        <button id="btnNight" class="shift-btn" onclick="setShift('NIGHT')">กะดึก<br><span style="font-weight:500;opacity:0.85;">19:00–07:00</span></button>
-      </div>
-      <div class="date-wrap">
-        <input type="date" id="logDate" onchange="loadLocalForCurrent()" />
+      <div id="statusBadge" class="status-pill">พร้อมบันทึก</div>
+      <div class="shift-box">
+        <button id="btnMorning" class="shift-btn active" onclick="setShift('MORNING')">กะเช้า<br><span style="font-size:12px;opacity:0.85;">07:00–19:00</span></button>
+        <button id="btnNight" class="shift-btn" onclick="setShift('NIGHT')">กะดึก<br><span style="font-size:12px;opacity:0.85;">19:00–07:00</span></button>
       </div>
     </div>
 
     <div class="tabs">
       <button class="tab active" data-tab="daily" onclick="switchTab('daily')">Daily Log</button>
       <button class="tab" data-tab="plan" onclick="switchTab('plan')">Tank &amp; Plan</button>
+      <button class="tab" data-tab="trend" onclick="switchTab('trend')">Trend</button>
       <button class="tab" data-tab="summary" onclick="switchTab('summary')">Summary</button>
     </div>
 
     <div id="tab-daily">
       <div class="card">
-        <div class="tank-banner pac">
-          <span>PAC (L)</span>
-          <span id="pacRateBadge">50 L / 4 hr</span>
+        <div class="tank-bar pac-bar">
+          <div class="left">PAC</div>
+          <div class="right" id="pacBarRate">50 L / 4 hr (12.5 LPH)</div>
         </div>
-        <div class="table-wrap">
-          <table>
-            <thead><tr><th>เวลา</th><th>Plan</th><th>Actual</th><th>ใช้ไป</th><th>Unload</th></tr></thead>
-            <tbody id="pacBody"></tbody>
-          </table>
-        </div>
-        <div class="tank-footer">
-          <span id="pacSummaryText">ใช้จริง: - • แผน/กะ: 150.00 L • ต่าง: -</span>
-          <span class="pill" id="pacStatusPill">รอข้อมูล</span>
+        <table>
+          <thead><tr><th>Time</th><th>Plan</th><th>Actual</th><th class="col-cons">Consumption</th></tr></thead>
+          <tbody id="pacBody"></tbody>
+        </table>
+        <div class="summary-strip">
+          <span id="pacSummaryText">ใช้จริง: — • แผน/กะ: 150 L • ต่าง: —</span>
+          <span id="pacFlag" class="flag-badge flag-wait">รอข้อมูล</span>
         </div>
       </div>
 
       <div class="card">
-        <div class="tank-banner naocl">
-          <span>NaOCl (Pretreatment)</span>
-          <span id="naoclRateBadge">24 L / 4 hr</span>
+        <div class="tank-bar naocl-bar">
+          <div class="left">NaOCl (Pretreatment)</div>
+          <div class="right" id="naoclBarRate">24 L / 4 hr (6 LPH)</div>
         </div>
-        <div class="table-wrap">
-          <table>
-            <thead><tr><th>เวลา</th><th>Plan</th><th>Actual</th><th>ใช้ไป</th><th>Unload</th></tr></thead>
-            <tbody id="naoclBody"></tbody>
-          </table>
-        </div>
-        <div class="tank-footer">
-          <span id="naoclSummaryText">ใช้จริง: - • แผน/กะ: 72.00 L • ต่าง: -</span>
-          <span class="pill" id="naoclStatusPill">รอข้อมูล</span>
+        <table>
+          <thead><tr><th>Time</th><th>Plan</th><th>Actual</th><th class="col-cons">Consumption</th></tr></thead>
+          <tbody id="naoclBody"></tbody>
+        </table>
+        <div class="summary-strip">
+          <span id="naoclSummaryText">ใช้จริง: — • แผน/กะ: 72 L • ต่าง: —</span>
+          <span id="naoclFlag" class="flag-badge flag-wait">รอข้อมูล</span>
         </div>
       </div>
     </div>
 
     <div id="tab-plan" class="hidden">
-      <div class="card card-body">
-        <h2>อัตราการใช้ตามแผน (L / 4 hr)</h2>
-        <div class="row-grid">
-          <div>
-            <label>PAC Rate (L / 4 hr)</label>
-            <input type="number" class="form-input" id="pacRate" value="50" onchange="recalc()" />
-          </div>
-          <div>
-            <label>NaOCl Rate (L / 4 hr)</label>
-            <input type="number" class="form-input" id="naoclRate" value="24" onchange="recalc()" />
-          </div>
+      <div class="card card-pad">
+        <h3 style="margin:0 0 10px;color:var(--navy-1);">อัตราการใช้ตามแผน (L / 4 hr)</h3>
+        <div class="grid-2">
+          <div><label>PAC Rate</label><input type="number" class="input" id="pacRate" value="50" onchange="recalc()" /></div>
+          <div><label>NaOCl Rate</label><input type="number" class="input" id="naoclRate" value="24" onchange="recalc()" /></div>
         </div>
-        <div class="small">หลังติ๊ก Unload ระบบจะตั้งฐาน Plan ของรอบถัดไปจากค่า Actual ล่าสุดให้อัตโนมัติ</div>
+        <div style="font-size:12px;color:var(--muted);">แตะป้าย Unloading ที่แถวเวลาเพื่อสลับสถานะการลงเคมี และตั้งฐาน Plan รอบถัดไปจากค่า Actual ล่าสุด</div>
       </div>
 
-      <div class="card card-body">
-        <h2>การซิงก์ Google Sheets</h2>
-        <div style="margin-bottom:10px;">
-          <label>Apps Script Web App URL</label>
-          <input type="text" class="form-input" id="scriptUrl" value="https://script.google.com/macros/s/AKfycbxcSRXvIkEROomKe7HWPDYWOfU4a9Y1AiK-Jv4iw1LNekRcE2bkHi_ywSm5S6p_v-7X/exec" />
+      <div class="card card-pad">
+        <h3 style="margin:0 0 10px;color:var(--navy-1);">Google Sheets Sync</h3>
+        <div style="margin-bottom:8px;"><label>Apps Script Web App URL</label><input type="text" class="input" id="scriptUrl" value="https://script.google.com/macros/s/AKfycbxcSRXvIkEROomKe7HWPDYWOfU4a9Y1AiK-Jv4iw1LNekRcE2bkHi_ywSm5S6p_v-7X/exec" /></div>
+        <div class="grid-2">
+          <div><label>Token</label><input type="text" class="input" id="syncToken" value="PLANT_CHEM_2026" /></div>
+          <div><label>ผู้บันทึก</label><input type="text" class="input" id="updatedBy" value="ปูม" /></div>
         </div>
-        <div class="row-grid">
-          <div>
-            <label>Token</label>
-            <input type="text" class="form-input" id="syncToken" value="PLANT_CHEM_2026" />
-          </div>
-          <div>
-            <label>ผู้บันทึก (Updated By)</label>
-            <input type="text" class="form-input" id="updatedBy" value="ปูม" />
-          </div>
-        </div>
-        <div style="display:flex; gap:8px; flex-wrap:wrap;">
-          <button class="btn btn-primary" onclick="saveSettings()">บันทึกการตั้งค่า</button>
-          <button class="btn btn-light" onclick="pullFromSheet()">ดึงข้อมูลกะนี้จากชีต</button>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn btn-blue" onclick="saveSettings()">บันทึกการตั้งค่า</button>
+          <button class="btn btn-light" onclick="pullFromSheet()">ดึงข้อมูลจากชีต</button>
+          <button class="btn btn-light" onclick="exportJSON()">Export JSON</button>
         </div>
       </div>
+    </div>
 
-      <div class="card card-body">
-        <h2>สำรองข้อมูลในเครื่อง</h2>
-        <button class="btn btn-light" onclick="exportJSON()">Export JSON</button>
+    <div id="tab-trend" class="hidden">
+      <div class="card card-pad">
+        <h3 style="margin:0 0 10px;color:var(--navy-1);">แนวโน้มระดับถัง (Plan vs Actual)</h3>
+        <canvas id="trendChart" height="220"></canvas>
       </div>
     </div>
 
     <div id="tab-summary" class="hidden">
-      <div class="card card-body">
-        <h2>ประวัติการซิงก์ใน Google Sheets</h2>
+      <div class="card card-pad">
+        <h3 style="margin:0 0 10px;color:var(--navy-1);">ประวัติการซิงก์ใน Google Sheets</h3>
         <button class="btn btn-light" style="margin-bottom:10px;" onclick="loadHistory()">รีเฟรชรายการ</button>
-        <div id="historyList" class="small">กด "รีเฟรชรายการ" เพื่อดูข้อมูลที่ส่งเข้าชีตแล้ว</div>
+        <div id="historyList" style="font-size:13px;color:var(--muted);">กด "รีเฟรชรายการ" เพื่อดูข้อมูลที่ส่งเข้าชีตแล้ว</div>
       </div>
     </div>
   </div>
 
   <div class="bottom-bar">
-    <button class="btn btn-success" onclick="recordAndSync()">Record</button>
+    <button class="btn btn-green" onclick="recordAndSync()">Record</button>
     <button class="btn btn-dark" onclick="switchTab('plan')">Data</button>
   </div>
 
@@ -240,38 +244,48 @@
       MORNING: ['07:00', '11:00', '15:00', '19:00'],
       NIGHT: ['19:00', '23:00', '03:00', '07:00']
     };
+    const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
     let currentShift = 'MORNING';
     let state = { PAC: [], NaOCl: [] };
+    let chart = null;
 
-    function fmt2(n) {
-      return Number(n).toFixed(2);
+    function formatThaiBE(iso) {
+      const [y, m, d] = iso.split('-').map(Number);
+      if (!y) return iso;
+      return `${d} ${MONTHS[(m || 1) - 1]} BE ${y + 543}`;
+    }
+
+    function onDateChange() {
+      document.getElementById('datePillText').textContent = formatThaiBE(document.getElementById('logDate').value);
+      loadLocalForCurrent();
     }
 
     function init() {
-      document.getElementById('logDate').value = new Date().toISOString().split('T')[0];
-      const savedUrl = localStorage.getItem('chem_url');
-      const savedToken = localStorage.getItem('chem_token');
-      const savedBy = localStorage.getItem('chem_by');
-      if (savedUrl) document.getElementById('scriptUrl').value = savedUrl;
-      if (savedToken) document.getElementById('syncToken').value = savedToken;
-      if (savedBy) document.getElementById('updatedBy').value = savedBy;
+      const today = new Date().toISOString().split('T')[0];
+      document.getElementById('logDate').value = today;
+      document.getElementById('datePillText').textContent = formatThaiBE(today);
+      const u = localStorage.getItem('chem_url');
+      const t = localStorage.getItem('chem_token');
+      const b = localStorage.getItem('chem_by');
+      if (u) document.getElementById('scriptUrl').value = u;
+      if (t) document.getElementById('syncToken').value = t;
+      if (b) document.getElementById('updatedBy').value = b;
       loadLocalForCurrent();
     }
 
     function showToast(msg) {
-      const t = document.getElementById('toast');
-      t.textContent = msg;
-      t.style.display = 'block';
-      setTimeout(() => t.style.display = 'none', 2800);
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.style.display = 'block';
+      setTimeout(() => el.style.display = 'none', 2600);
     }
 
-    function switchTab(name) {
-      ['daily', 'plan', 'summary'].forEach(id => {
-        document.getElementById('tab-' + id).classList.toggle('hidden', id !== name);
+    function switchTab(tab) {
+      ['daily', 'plan', 'trend', 'summary'].forEach(id => {
+        document.getElementById('tab-' + id).classList.toggle('hidden', id !== tab);
       });
-      document.querySelectorAll('.tab').forEach(btn => {
-        btn.classList.toggle('active', btn.dataset.tab === name);
-      });
+      document.querySelectorAll('.tab').forEach(btn => btn.classList.toggle('active', btn.dataset.tab === tab));
+      if (tab === 'trend') renderChart();
     }
 
     function setShift(shift) {
@@ -281,25 +295,25 @@
       loadLocalForCurrent();
     }
 
-    function storageKey() {
+    function key() {
       return `chem_log_${document.getElementById('logDate').value}_${currentShift}`;
     }
 
-    function defaultRows() {
+    function emptyRows() {
       return SLOTS[currentShift].map(time => ({ time, plan: '', actual: '', consumption: '', isUnload: false }));
     }
 
     function loadLocalForCurrent() {
-      const raw = localStorage.getItem(storageKey());
+      const raw = localStorage.getItem(key());
       if (raw) {
-        const parsed = JSON.parse(raw);
-        state = parsed.state || { PAC: defaultRows(), NaOCl: defaultRows() };
-        if (parsed.pacRate) document.getElementById('pacRate').value = parsed.pacRate;
-        if (parsed.naoclRate) document.getElementById('naoclRate').value = parsed.naoclRate;
+        const p = JSON.parse(raw);
+        state = p.state || { PAC: emptyRows(), NaOCl: emptyRows() };
+        if (p.pacRate) document.getElementById('pacRate').value = p.pacRate;
+        if (p.naoclRate) document.getElementById('naoclRate').value = p.naoclRate;
       } else {
-        state = { PAC: defaultRows(), NaOCl: defaultRows() };
+        state = { PAC: emptyRows(), NaOCl: emptyRows() };
       }
-      renderTables();
+      renderAll();
     }
 
     function recalc() {
@@ -311,72 +325,111 @@
             rows[i].plan = rows[i].actual !== '' ? Number(rows[i].actual) : '';
             rows[i].consumption = '';
           } else {
-            const prevActual = rows[i - 1].actual !== '' ? Number(rows[i - 1].actual) : null;
-            if (prevActual !== null) {
-              rows[i].plan = rows[i - 1].isUnload ? prevActual : Number((prevActual - rate).toFixed(2));
-            } else {
-              rows[i].plan = '';
-            }
-            if (rows[i].actual !== '' && prevActual !== null && !rows[i].isUnload) {
-              rows[i].consumption = Number((prevActual - Number(rows[i].actual)).toFixed(2));
+            const prev = rows[i - 1].actual !== '' ? Number(rows[i - 1].actual) : null;
+            rows[i].plan = prev !== null ? (rows[i - 1].isUnload ? prev : Number((prev - rate).toFixed(2))) : '';
+            if (rows[i].actual !== '' && prev !== null && !rows[i].isUnload) {
+              rows[i].consumption = Number((prev - Number(rows[i].actual)).toFixed(2));
             } else {
               rows[i].consumption = '';
             }
           }
         }
       });
-      renderTables();
+      renderAll();
     }
 
-    function updateVal(chem, idx, field, val) {
-      state[chem][idx][field] = val;
+    function stepActual(chem, idx, delta) {
+      const cur = state[chem][idx].actual === '' ? 0 : Number(state[chem][idx].actual);
+      state[chem][idx].actual = Math.max(0, Number((cur + delta).toFixed(2)));
       recalc();
     }
 
-    function renderChem(chem, tbodyId, rateId, summaryId, pillId) {
-      const rate = parseFloat(document.getElementById(rateId).value) || 0;
-      const planShift = rate * 3;
-      const rows = state[chem];
-      let sumUsed = 0;
-      let hasUsed = false;
+    function setActual(chem, idx, val) {
+      state[chem][idx].actual = val;
+      recalc();
+    }
 
-      document.getElementById(tbodyId).innerHTML = rows.map((r, i) => {
+    function toggleUnload(chem, idx) {
+      state[chem][idx].isUnload = !state[chem][idx].isUnload;
+      recalc();
+    }
+
+    function renderTank(chem, bodyId, rateBadgeId, rateInputId, summaryId, flagId) {
+      const rate = parseFloat(document.getElementById(rateInputId).value) || 0;
+      const planShift = rate * 3;
+      document.getElementById(rateBadgeId).textContent = `${rate} L / 4 hr (${(rate / 4).toFixed(1)} LPH)`;
+      const rows = state[chem];
+      let usedSum = 0, hasUsed = false;
+
+      document.getElementById(bodyId).innerHTML = rows.map((r, i) => {
         if (r.consumption !== '' && !Number.isNaN(Number(r.consumption))) {
-          sumUsed += Number(r.consumption);
+          usedSum += Number(r.consumption);
           hasUsed = true;
         }
+        const consHtml = r.isUnload
+          ? `<span class="unload-tag" onclick="toggleUnload('${chem}', ${i})">Unloading</span>`
+          : (r.consumption === ''
+              ? `<span class="unload-tag off" onclick="toggleUnload('${chem}', ${i})">—</span>`
+              : `<span class="${Number(r.consumption) > rate ? 'cons-alert' : 'cons-val'}" onclick="toggleUnload('${chem}', ${i})">${Number(r.consumption)}</span>`);
         return `
           <tr>
-            <td>${r.time}</td>
-            <td>${r.plan === '' ? '-' : fmt2(r.plan)}</td>
-            <td><input type="number" step="0.01" class="actual-input" value="${r.actual}" onchange="updateVal('${chem}', ${i}, 'actual', this.value)" /></td>
-            <td>${r.consumption === '' ? '-' : fmt2(r.consumption)}</td>
-            <td><input type="checkbox" class="unload-chk" ${r.isUnload ? 'checked' : ''} onchange="updateVal('${chem}', ${i}, 'isUnload', this.checked)" /></td>
+            <td class="time-cell">${r.time}</td>
+            <td class="plan-cell">${r.plan === '' ? '—' : r.plan}</td>
+            <td class="actual-cell">
+              <div class="stepper">
+                <button class="step-btn" onclick="stepActual('${chem}', ${i}, -10)">−</button>
+                <input type="number" step="1" class="actual-input" value="${r.actual}" onchange="setActual('${chem}', ${i}, this.value)" />
+                <button class="step-btn" onclick="stepActual('${chem}', ${i}, 10)">+</button>
+              </div>
+            </td>
+            <td class="cons-cell">${consHtml}</td>
           </tr>
         `;
       }).join('');
 
-      document.getElementById(chem === 'PAC' ? 'pacRateBadge' : 'naoclRateBadge').textContent = `${rate} L / 4 hr`;
+      const flagEl = document.getElementById(flagId);
       if (hasUsed) {
-        const diff = sumUsed - planShift;
-        document.getElementById(summaryId).textContent = `ใช้จริง: ${fmt2(sumUsed)} L • แผน/กะ: ${fmt2(planShift)} L • ต่าง: ${diff > 0 ? '+' : ''}${fmt2(diff)} L`;
-        document.getElementById(pillId).textContent = Math.abs(diff) <= rate * 0.2 ? 'ปกติ' : 'ต่างจากแผน';
+        const diff = usedSum - planShift;
+        const pct = planShift ? ((diff / planShift) * 100).toFixed(1) : '0.0';
+        document.getElementById(summaryId).textContent = `ใช้จริง: ${usedSum} L • แผน/กะ: ${planShift} L • ต่าง: ${diff >= 0 ? '+' : ''}${diff} L (${diff >= 0 ? '+' : ''}${pct}%)`;
+        if (diff > 0) { flagEl.textContent = 'เกินแผน'; flagEl.className = 'flag-badge flag-over'; }
+        else { flagEl.textContent = 'ตามแผน'; flagEl.className = 'flag-badge flag-ok'; }
       } else {
-        document.getElementById(summaryId).textContent = `ใช้จริง: - • แผน/กะ: ${fmt2(planShift)} L • ต่าง: -`;
-        document.getElementById(pillId).textContent = 'รอข้อมูล';
+        document.getElementById(summaryId).textContent = `ใช้จริง: — • แผน/กะ: ${planShift} L • ต่าง: —`;
+        flagEl.textContent = 'รอข้อมูล';
+        flagEl.className = 'flag-badge flag-wait';
       }
     }
 
-    function renderTables() {
-      renderChem('PAC', 'pacBody', 'pacRate', 'pacSummaryText', 'pacStatusPill');
-      renderChem('NaOCl', 'naoclBody', 'naoclRate', 'naoclSummaryText', 'naoclStatusPill');
+    function renderAll() {
+      renderTank('PAC', 'pacBody', 'pacBarRate', 'pacRate', 'pacSummaryText', 'pacFlag');
+      renderTank('NaOCl', 'naoclBody', 'naoclBarRate', 'naoclRate', 'naoclSummaryText', 'naoclFlag');
+      if (!document.getElementById('tab-trend').classList.contains('hidden')) renderChart();
+    }
+
+    function renderChart() {
+      const labels = state.PAC.map(r => r.time);
+      const pacActual = state.PAC.map(r => r.actual === '' ? null : Number(r.actual));
+      const pacPlan = state.PAC.map(r => r.plan === '' ? null : Number(r.plan));
+      if (chart) chart.destroy();
+      chart = new Chart(document.getElementById('trendChart'), {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [
+            { label: 'PAC Actual', data: pacActual, borderColor: '#16a34a', tension: 0.25 },
+            { label: 'PAC Plan', data: pacPlan, borderColor: '#f97316', borderDash: [5,5], tension: 0.25 }
+          ]
+        },
+        options: { responsive: true, scales: { y: { beginAtZero: false } } }
+      });
     }
 
     function saveSettings() {
       localStorage.setItem('chem_url', document.getElementById('scriptUrl').value.trim());
       localStorage.setItem('chem_token', document.getElementById('syncToken').value.trim());
       localStorage.setItem('chem_by', document.getElementById('updatedBy').value.trim());
-      showToast('บันทึกการตั้งค่าเรียบร้อย');
+      showToast('บันทึกการตั้งค่าแล้ว');
     }
 
     async function recordAndSync() {
@@ -384,28 +437,22 @@
       const pacRate = Number(document.getElementById('pacRate').value) || 0;
       const naoclRate = Number(document.getElementById('naoclRate').value) || 0;
       const payload = { state, pacRate, naoclRate };
-      localStorage.setItem(storageKey(), JSON.stringify(payload));
+      localStorage.setItem(key(), JSON.stringify(payload));
 
       const url = document.getElementById('scriptUrl').value.trim();
       const token = document.getElementById('syncToken').value.trim();
       const updatedBy = document.getElementById('updatedBy').value.trim();
-
       const rows = [];
-      ['PAC', 'NaOCl'].forEach(chem => {
-        state[chem].forEach(r => {
-          rows.push({
-            chem,
-            time: r.time,
-            plan: r.plan === '' ? '' : Number(r.plan),
-            actual: r.actual === '' ? '' : Number(r.actual),
-            consumption: r.consumption === '' ? '' : Number(r.consumption),
-            isUnload: !!r.isUnload
-          });
-        });
-      });
+      ['PAC', 'NaOCl'].forEach(chem => state[chem].forEach(r => rows.push({
+        chem, time: r.time,
+        plan: r.plan === '' ? '' : Number(r.plan),
+        actual: r.actual === '' ? '' : Number(r.actual),
+        consumption: r.consumption === '' ? '' : Number(r.consumption),
+        isUnload: !!r.isUnload
+      })));
 
       const badge = document.getElementById('statusBadge');
-      badge.textContent = 'กำลังส่งข้อมูล...';
+      badge.textContent = 'กำลังซิงก์...';
       try {
         const res = await fetch(url, {
           method: 'POST',
@@ -414,15 +461,16 @@
         });
         const json = await res.json();
         if (json.ok) {
-          badge.textContent = 'ซิงก์เข้าชีตสำเร็จ ✓';
+          const now = new Date().toTimeString().slice(0, 5);
+          badge.textContent = `บันทึกแล้ว ${now}`;
           showToast('บันทึกและซิงก์ Google Sheets สำเร็จ!');
         } else {
           badge.textContent = 'ซิงก์ไม่สำเร็จ';
-          showToast('เกิดข้อผิดพลาด: ' + (json.error || 'unknown'));
+          showToast('ผิดพลาด: ' + (json.error || 'unknown'));
         }
-      } catch (err) {
-        badge.textContent = 'ส่งไม่สำเร็จ (บันทึกในเครื่องแล้ว)';
-        showToast('บันทึกในเครื่องแล้ว แต่ส่งเข้าชีตไม่สำเร็จ');
+      } catch {
+        badge.textContent = 'บันทึกในเครื่องแล้ว';
+        showToast('บันทึกในเครื่องแล้ว แต่ซิงก์ไม่สำเร็จ');
       }
     }
 
@@ -435,16 +483,10 @@
         const json = await res.json();
         if (json.ok && json.data) {
           state = json.data.state || state;
-          if (json.data.pacRate) document.getElementById('pacRate').value = json.data.pacRate;
-          if (json.data.naoclRate) document.getElementById('naoclRate').value = json.data.naoclRate;
-          renderTables();
-          showToast('ดึงข้อมูลจากชีตเรียบร้อย');
-        } else {
-          showToast('ไม่พบข้อมูลกะนี้ในชีต');
-        }
-      } catch (e) {
-        showToast('เชื่อมต่อชีตไม่สำเร็จ');
-      }
+          renderAll();
+          showToast('ดึงข้อมูลจากชีตแล้ว');
+        } else showToast('ไม่พบข้อมูลกะนี้ในชีต');
+      } catch { showToast('เชื่อมต่อชีตไม่สำเร็จ'); }
     }
 
     async function loadHistory() {
@@ -455,24 +497,18 @@
       try {
         const res = await fetch(`${url}?token=${encodeURIComponent(token)}`);
         const json = await res.json();
-        if (json.ok && Array.isArray(json.items)) {
-          box.innerHTML = json.items.length
-            ? json.items.map(it => `<div style="padding:7px 0;border-bottom:1px solid #e2e8f0;"><strong>${it.date}</strong> (${it.shift}) — ${it.updatedAt}</div>`).join('')
-            : 'ยังไม่มีข้อมูลในชีต';
-        } else {
-          box.textContent = 'โหลดไม่สำเร็จ';
-        }
-      } catch (e) {
-        box.textContent = 'เชื่อมต่อชีตไม่สำเร็จ';
-      }
+        box.innerHTML = (json.ok && json.items && json.items.length)
+          ? json.items.map(it => `<div style="padding:7px 0;border-bottom:1px solid #e2e8f0;"><strong>${it.date}</strong> (${it.shift}) — ${it.updatedAt}</div>`).join('')
+          : 'ยังไม่มีข้อมูลในชีต';
+      } catch { box.textContent = 'เชื่อมต่อชีตไม่สำเร็จ'; }
     }
 
     function exportJSON() {
-      const data = localStorage.getItem(storageKey()) || JSON.stringify({ state });
+      const data = localStorage.getItem(key()) || JSON.stringify({ state });
       const blob = new Blob([data], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = `${storageKey()}.json`;
+      a.download = `${key()}.json`;
       a.click();
     }
 
