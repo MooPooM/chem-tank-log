@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chemical Tank Log - PAC & NaOCl</title>
+  <style>
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Tahoma, sans-serif; }
+    body { margin: 0; background: #f1f5f9; color: #0f172a; padding-bottom: 84px; }
+    .container { max-width: 720px; margin: 0 auto; padding: 12px; }
+    .header { background: linear-gradient(135deg, #1e3a8a, #2563eb); color: #fff; padding: 16px; border-radius: 16px; margin-bottom: 12px; }
+    .header h1 { margin: 0 0 6px; font-size: 18px; }
+    .header .sub { font-size: 13px; opacity: 0.9; margin-bottom: 10px; }
+    .badge { display: inline-block; background: rgba(255,255,255,0.2); padding: 4px 10px; border-radius: 999px; font-size: 12px; margin-bottom: 12px; }
+    .shift-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .shift-btn { flex: 1; min-width: 120px; border: 1px solid rgba(255,255,255,0.35); background: rgba(255,255,255,0.12); color: #fff; padding: 10px; border-radius: 10px; cursor: pointer; font-weight: 600; }
+    .shift-btn.active { background: #fff; color: #1e3a8a; }
+    input[type="date"], input[type="number"], input[type="text"] {
+      width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px;
+    }
+    .date-box { width: 100%; margin-top: 10px; }
+    .date-box input { background: #fff; color: #0f172a; border: none; }
+    .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; background: #e2e8f0; padding: 4px; border-radius: 12px; margin-bottom: 12px; }
+    .tab { border: none; background: transparent; padding: 10px 6px; border-radius: 8px; font-weight: 600; color: #475569; cursor: pointer; }
+    .tab.active { background: #fff; color: #1e3a8a; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+    .card { background: #fff; border-radius: 14px; padding: 14px; margin-bottom: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+    .card h2 { margin: 0 0 10px; font-size: 16px; color: #1e3a8a; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { border-bottom: 1px solid #e2e8f0; padding: 8px 4px; text-align: center; }
+    th { background: #f8fafc; color: #334155; font-weight: 600; }
+    .row-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+    label { display: block; font-size: 12px; color: #475569; margin-bottom: 4px; font-weight: 600; }
+    .btn { border: none; padding: 10px 14px; border-radius: 10px; font-weight: 600; cursor: pointer; font-size: 14px; }
+    .btn-primary { background: #2563eb; color: #fff; }
+    .btn-success { background: #16a34a; color: #fff; }
+    .btn-dark { background: #1e293b; color: #fff; }
+    .btn-light { background: #e2e8f0; color: #0f172a; }
+    .bottom-bar { position: fixed; bottom: 0; left: 0; right: 0; background: #fff; border-top: 1px solid #e2e8f0; padding: 10px 12px; display: flex; justify-content: center; gap: 10px; }
+    .bottom-bar .btn { flex: 1; max-width: 340px; padding: 12px; font-size: 15px; }
+    .hidden { display: none; }
+    .toast { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); background: #0f172a; color: #fff; padding: 10px 18px; border-radius: 999px; font-size: 13px; z-index: 999; display: none; }
+    .small { font-size: 12px; color: #64748b; }
+  </style>
+</head>
+<body>
+  <div id="toast" class="toast"></div>
+  <div class="container">
+    <div class="header">
+      <h1>PAC & NaOCl (Pretreatment)</h1>
+      <div class="sub">2-Shift Monitoring • Google Sheets Sync</div>
+      <div id="statusBadge" class="badge">พร้อมบันทึก</div>
+      <div class="shift-row">
+        <button id="btnMorning" class="shift-btn active" onclick="setShift('MORNING')">กะเช้า (07:00–19:00)</button>
+        <button id="btnNight" class="shift-btn" onclick="setShift('NIGHT')">กะดึก (19:00–07:00)</button>
+      </div>
+      <div class="date-box">
+        <input type="date" id="logDate" onchange="loadLocalForCurrent()" />
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab active" data-tab="daily" onclick="switchTab('daily')">Daily Log</button>
+      <button class="tab" data-tab="plan" onclick="switchTab('plan')">Tank & Plan</button>
+      <button class="tab" data-tab="summary" onclick="switchTab('summary')">Summary</button>
+    </div>
+
+    <!-- Daily Log -->
+    <div id="tab-daily">
+      <div class="card">
+        <h2>ถัง PAC (L)</h2>
+        <table>
+          <thead><tr><th>เวลา</th><th>Plan</th><th>Actual</th><th>ใช้ไป</th><th>Unload</th></tr></thead>
+          <tbody id="pacBody"></tbody>
+        </table>
+      </div>
+      <div class="card">
+        <h2>ถัง NaOCl (L)</h2>
+        <table>
+          <thead><tr><th>เวลา</th><th>Plan</th><th>Actual</th><th>ใช้ไป</th><th>Unload</th></tr></thead>
+          <tbody id="naoclBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Tank & Plan -->
+    <div id="tab-plan" class="hidden">
+      <div class="card">
+        <h2>อัตราการใช้ตามแผน (L / 4 hr)</h2>
+        <div class="row-grid">
+          <div>
+            <label>PAC Rate (L / 4 hr)</label>
+            <input type="number" id="pacRate" value="50" onchange="recalc()" />
+          </div>
+          <div>
+            <label>NaOCl Rate (L / 4 hr)</label>
+            <input type="number" id="naoclRate" value="24" onchange="recalc()" />
+          </div>
+        </div>
+        <div class="small">หลังติ๊ก Unload ระบบจะตั้งฐาน Plan ของรอบถัดไปจากค่า Actual ล่าสุดให้อัตโนมัติ</div>
+      </div>
+
+      <div class="card">
+        <h2>การซิงก์ Google Sheets (ตั้งค่าไว้แล้ว)</h2>
+        <div style="margin-bottom:8px;">
+          <label>Apps Script Web App URL</label>
+          <input type="text" id="scriptUrl" value="https://script.google.com/macros/s/AKfycbxcSRXvIkEROomKe7HWPDYWOfU4a9Y1AiK-Jv4iw1LNekRcE2bkHi_ywSm5S6p_v-7X/exec" />
+        </div>
+        <div class="row-grid">
+          <div>
+            <label>Token</label>
+            <input type="text" id="syncToken" value="PLANT_CHEM_2026" />
+          </div>
+          <div>
+            <label>ผู้บันทึก (Updated By)</label>
+            <input type="text" id="updatedBy" value="ปูม" />
+          </div>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn btn-primary" onclick="saveSettings()">บันทึกการตั้งค่า</button>
+          <button class="btn btn-light" onclick="pullFromSheet()">ดึงข้อมูลกะนี้จากชีต</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>สำรองข้อมูลในเครื่อง</h2>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn btn-light" onclick="exportJSON()">Export JSON</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Summary -->
+    <div id="tab-summary" class="hidden">
+      <div class="card">
+        <h2>ประวัติการซิงก์ใน Google Sheets</h2>
+        <button class="btn btn-light" style="margin-bottom:10px;" onclick="loadHistory()">รีเฟรชรายการ</button>
+        <div id="historyList" class="small">กด "รีเฟรชรายการ" เพื่อดูข้อมูลที่ส่งเข้าชีตแล้ว</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="bottom-bar">
+    <button class="btn btn-success" onclick="recordAndSync()">Record</button>
+    <button class="btn btn-dark" onclick="switchTab('plan')">Data</button>
+  </div>
+
+  <script>
+    const SLOTS = {
+      MORNING: ['07:00', '11:00', '15:00', '19:00'],
+      NIGHT: ['19:00', '23:00', '03:00', '07:00']
+    };
+    let currentShift = 'MORNING';
+    let state = { PAC: [], NaOCl: [] };
+
+    function init() {
+      const today = new Date().toISOString().split('T')[0];
+      document.getElementById('logDate').value = today;
+      const savedUrl = localStorage.getItem('chem_url');
+      const savedToken = localStorage.getItem('chem_token');
+      const savedBy = localStorage.getItem('chem_by');
+      if (savedUrl) document.getElementById('scriptUrl').value = savedUrl;
+      if (savedToken) document.getElementById('syncToken').value = savedToken;
+      if (savedBy) document.getElementById('updatedBy').value = savedBy;
+      loadLocalForCurrent();
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.style.display = 'block';
+      setTimeout(() => t.style.display = 'none', 3000);
+    }
+
+    function switchTab(name) {
+      ['daily', 'plan', 'summary'].forEach(id => {
+        document.getElementById('tab-' + id).classList.toggle('hidden', id !== name);
+      });
+      document.querySelectorAll('.tab').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.tab === name);
+      });
+    }
+
+    function setShift(shift) {
+      currentShift = shift;
+      document.getElementById('btnMorning').classList.toggle('active', shift === 'MORNING');
+      document.getElementById('btnNight').classList.toggle('active', shift === 'NIGHT');
+      loadLocalForCurrent();
+    }
+
+    function storageKey() {
+      return `chem_log_${document.getElementById('logDate').value}_${currentShift}`;
+    }
+
+    function defaultRows() {
+      return SLOTS[currentShift].map(time => ({ time, plan: '', actual: '', consumption: '', isUnload: false }));
+    }
+
+    function loadLocalForCurrent() {
+      const raw = localStorage.getItem(storageKey());
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        state = parsed.state || { PAC: defaultRows(), NaOCl: defaultRows() };
+        if (parsed.pacRate) document.getElementById('pacRate').value = parsed.pacRate;
+        if (parsed.naoclRate) document.getElementById('naoclRate').value = parsed.naoclRate;
+      } else {
+        state = { PAC: defaultRows(), NaOCl: defaultRows() };
+      }
+      renderTables();
+    }
+
+    function recalc() {
+      ['PAC', 'NaOCl'].forEach(chem => {
+        const rate = parseFloat(document.getElementById(chem === 'PAC' ? 'pacRate' : 'naoclRate').value) || 0;
+        const rows = state[chem];
+        for (let i = 0; i < rows.length; i++) {
+          if (i === 0) {
+            rows[i].plan = rows[i].actual !== '' ? Number(rows[i].actual) : '';
+            rows[i].consumption = '';
+          } else {
+            const prevActual = rows[i - 1].actual !== '' ? Number(rows[i - 1].actual) : null;
+            if (prevActual !== null) {
+              rows[i].plan = rows[i - 1].isUnload ? prevActual : Number((prevActual - rate).toFixed(2));
+            } else {
+              rows[i].plan = '';
+            }
+            if (rows[i].actual !== '' && prevActual !== null && !rows[i].isUnload) {
+              rows[i].consumption = Number((prevActual - Number(rows[i].actual)).toFixed(2));
+            } else {
+              rows[i].consumption = '';
+            }
+          }
+        }
+      });
+      renderTables();
+    }
+
+    function updateVal(chem, idx, field, val) {
+      state[chem][idx][field] = val;
+      recalc();
+    }
+
+    function renderChem(chem, tbodyId) {
+      const tb = document.getElementById(tbodyId);
+      tb.innerHTML = state[chem].map((r, i) => `
+        <tr>
+          <td><strong>${r.time}</strong></td>
+          <td>${r.plan === '' ? '-' : r.plan}</td>
+          <td><input type="number" step="0.01" value="${r.actual}" onchange="updateVal('${chem}', ${i}, 'actual', this.value)" style="width:76px;text-align:center;" /></td>
+          <td>${r.consumption === '' ? '-' : r.consumption}</td>
+          <td><input type="checkbox" ${r.isUnload ? 'checked' : ''} onchange="updateVal('${chem}', ${i}, 'isUnload', this.checked)" /></td>
+        </tr>
+      `).join('');
+    }
+
+    function renderTables() {
+      renderChem('PAC', 'pacBody');
+      renderChem('NaOCl', 'naoclBody');
+    }
+
+    function saveSettings() {
+      localStorage.setItem('chem_url', document.getElementById('scriptUrl').value.trim());
+      localStorage.setItem('chem_token', document.getElementById('syncToken').value.trim());
+      localStorage.setItem('chem_by', document.getElementById('updatedBy').value.trim());
+      showToast('บันทึกการตั้งค่าเรียบร้อย');
+    }
+
+    async function recordAndSync() {
+      const date = document.getElementById('logDate').value;
+      const pacRate = Number(document.getElementById('pacRate').value) || 0;
+      const naoclRate = Number(document.getElementById('naoclRate').value) || 0;
+      const payload = { state, pacRate, naoclRate };
+      localStorage.setItem(storageKey(), JSON.stringify(payload));
+
+      const url = document.getElementById('scriptUrl').value.trim();
+      const token = document.getElementById('syncToken').value.trim();
+      const updatedBy = document.getElementById('updatedBy').value.trim();
+
+      const rows = [];
+      ['PAC', 'NaOCl'].forEach(chem => {
+        state[chem].forEach(r => {
+          rows.push({
+            chem,
+            time: r.time,
+            plan: r.plan === '' ? '' : Number(r.plan),
+            actual: r.actual === '' ? '' : Number(r.actual),
+            consumption: r.consumption === '' ? '' : Number(r.consumption),
+            isUnload: !!r.isUnload
+          });
+        });
+      });
+
+      const badge = document.getElementById('statusBadge');
+      badge.textContent = 'กำลังส่งข้อมูล...';
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ token, date, shift: currentShift, payload, rows, updatedBy })
+        });
+        const json = await res.json();
+        if (json.ok) {
+          badge.textContent = 'ซิงก์เข้าชีตสำเร็จ ✓';
+          showToast('บันทึกและซิงก์ Google Sheets สำเร็จ!');
+        } else {
+          badge.textContent = 'ซิงก์ไม่สำเร็จ';
+          showToast('เกิดข้อผิดพลาด: ' + (json.error || 'unknown'));
+        }
+      } catch (err) {
+        badge.textContent = 'ส่งไม่สำเร็จ (บันทึกในเครื่องแล้ว)';
+        showToast('บันทึกในเครื่องแล้ว แต่ส่งเข้าชีตไม่สำเร็จ');
+      }
+    }
+
+    async function pullFromSheet() {
+      const url = document.getElementById('scriptUrl').value.trim();
+      const token = document.getElementById('syncToken').value.trim();
+      const date = document.getElementById('logDate').value;
+      try {
+        const res = await fetch(`${url}?token=${encodeURIComponent(token)}&date=${encodeURIComponent(date)}&shift=${encodeURIComponent(currentShift)}`);
+        const json = await res.json();
+        if (json.ok && json.data) {
+          state = json.data.state || state;
+          if (json.data.pacRate) document.getElementById('pacRate').value = json.data.pacRate;
+          if (json.data.naoclRate) document.getElementById('naoclRate').value = json.data.naoclRate;
+          renderTables();
+          showToast('ดึงข้อมูลจากชีตเรียบร้อย');
+        } else {
+          showToast('ไม่พบข้อมูลกะนี้ในชีต');
+        }
+      } catch (e) {
+        showToast('เชื่อมต่อชีตไม่สำเร็จ');
+      }
+    }
+
+    async function loadHistory() {
+      const url = document.getElementById('scriptUrl').value.trim();
+      const token = document.getElementById('syncToken').value.trim();
+      const box = document.getElementById('historyList');
+      box.textContent = 'กำลังโหลด...';
+      try {
+        const res = await fetch(`${url}?token=${encodeURIComponent(token)}`);
+        const json = await res.json();
+        if (json.ok && Array.isArray(json.items)) {
+          box.innerHTML = json.items.length
+            ? json.items.map(it => `<div style="padding:6px 0;border-bottom:1px solid #e2e8f0;"><strong>${it.date}</strong> (${it.shift}) — ${it.updatedAt}</div>`).join('')
+            : 'ยังไม่มีข้อมูลในชีต';
+        } else {
+          box.textContent = 'โหลดไม่สำเร็จ';
+        }
+      } catch (e) {
+        box.textContent = 'เชื่อมต่อชีตไม่สำเร็จ';
+      }
+    }
+
+    function exportJSON() {
+      const data = localStorage.getItem(storageKey()) || JSON.stringify({ state });
+      const blob = new Blob([data], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `${storageKey()}.json`;
+      a.click();
+    }
+
+    init();
+  </script>
+</body>
+</html>
