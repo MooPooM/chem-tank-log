@@ -1227,9 +1227,14 @@
         if (!hasLocal) pullShiftFromSheets(true);
       }
 
+      function onDateChanged() {
+        state.shift = 'morning';
+        onDateOrShiftChanged();
+      }
+
       function shiftDateBy(days) {
         state.date = addDaysISO(state.date, days);
-        onDateOrShiftChanged();
+        onDateChanged();
       }
 
       function renderDailyTables() {
@@ -1963,7 +1968,7 @@
       on('dateInput', 'change', e => {
         if (e.target.value) {
           state.date = e.target.value;
-          onDateOrShiftChanged();
+          onDateChanged();
         }
       });
 
