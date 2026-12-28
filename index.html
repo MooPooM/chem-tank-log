@@ -1346,7 +1346,20 @@
 
               let base = entry[chem][idx];
               if (isEmptyVal(base)) {
-                base = !isEmptyVal(effVals[idx]) ? effVals[idx] : 0;
+                let prevVal = '';
+                for (let p = idx - 1; p >= 0; p--) {
+                  if (!isEmptyVal(effVals[p])) {
+                    prevVal = effVals[p];
+                    break;
+                  }
+                }
+                if (!isEmptyVal(prevVal)) {
+                  base = prevVal;
+                } else if (!isEmptyVal(effVals[idx])) {
+                  base = effVals[idx];
+                } else {
+                  base = 0;
+                }
               }
               entry[chem][idx] = Math.max(0, Number(base) + delta * step);
               persistAll(false);
