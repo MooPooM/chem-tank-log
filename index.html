@@ -549,7 +549,7 @@
         <div>
           <h1 class="hero-title">Chemical Tank Level &amp; Consumption Monitoring</h1>
           <div class="hero-sub">PAC &amp; NaOCl (Pretreatment) • 2-Shift Monitoring</div>
-          <div class="status-pill" id="saveStatusBadge">เครื่อง: พร้อม • Sheets: รอซิงก์</div>
+          <div class="status-pill" id="saveStatusBadge">ยังไม่เซฟ • ยังไม่ส่งออนไลน์</div>
         </div>
         <div class="date-group">
           <button type="button" class="date-nav-btn" id="prevDayBtn" title="วันก่อนหน้า">‹</button>
@@ -639,10 +639,10 @@
     <section class="panel" id="panel-sync">
       <div class="card">
         <h3>Google Sheets (ปลายทางออนไลน์)</h3>
-        <div class="hint">แอปเก็บข้อมูลหลักในเครื่อง (LocalStorage) และส่งซิงก์เข้า <strong>Google Sheets</strong> ผ่าน Apps Script (ไม่ได้เซฟไฟล์ลง Google Drive โดยตรง)</div>
-        <div class="hint" id="syncStatusText">สถานะ: ยังไม่ได้ซิงก์รอบนี้ • ค้างส่ง 0 รายการ</div>
+        <div class="hint">ระบบเซฟในเครื่องและส่งออนไลน์ให้อัตโนมัติหลังแก้ข้อมูล (ผ่าน Apps Script เข้า Google Sheets ไม่ใช่ไฟล์ลง Google Drive โดยตรง)</div>
+        <div class="hint" id="syncStatusText">สถานะ: ยังไม่ส่งออนไลน์ • ค้างส่งทั้งหมด 0 กะ</div>
         <div class="action-row">
-          <button type="button" class="btn btn-emerald" id="syncNowBtn">ซิงก์เดี๋ยวนี้</button>
+          <button type="button" class="btn btn-emerald" id="syncNowBtn">ส่งออนไลน์เดี๋ยวนี้</button>
           <button type="button" class="btn btn-soft" id="pullFromSheetBtn">ดึงข้อมูลจากชีต</button>
         </div>
       </div>
@@ -890,6 +890,7 @@
       const state = loadInitialState();
       let currentReportBlob = null;
       let regenTimer = null;
+      let autoSyncTimer = null;
 
       function nowHHMM() {
         const d = new Date();
@@ -991,14 +992,14 @@
         const isPendingHere = !!state.queue[key];
         const lastSheetTime = state.syncMeta[key];
 
-        const localPart = state.localTime ? `เครื่อง ${state.localTime}` : 'เครื่องพร้อม';
-        let sheetPart = 'Sheets รอซิงก์';
+        const localPart = state.localTime ? `เซฟในเครื่อง ${state.localTime}` : 'ยังไม่เซฟ';
+        let sheetPart = 'ยังไม่ส่งออนไลน์';
         if (state.syncingNow) {
-          sheetPart = 'กำลังส่ง Sheets...';
+          sheetPart = 'กำลังส่ง...';
         } else if (isPendingHere) {
-          sheetPart = 'รอส่ง Sheets';
+          sheetPart = 'รอเน็ต (ค้างส่ง)';
         } else if (lastSheetTime) {
-          sheetPart = `Sheets ${lastSheetTime} ✓`;
+          sheetPart = `ส่งออนไลน์แล้ว ${lastSheetTime} ✓`;
         }
 
         if (badge) {
@@ -1006,9 +1007,11 @@
           badge.classList.toggle('pending', isPendingHere || pendingCount > 0);
         }
         if (detail) {
-          const stateText = isPendingHere
-            ? 'กะนี้ค้างส่งเข้า Google Sheets (เก็บในเครื่องแล้ว)'
-            : (lastSheetTime ? `ซิงก์กะนี้สำเร็จล่าสุด ${lastSheetTime}` : 'ยังไม่ได้ซิงก์กะนี้');
+          const stateText = state.syncingNow
+            ? 'กำลังส่งข้อมูลขึ้น Google Sheets...'
+            : isPendingHere
+              ? 'รอเน็ต (ค้างส่ง) — ระบบเก็บในเครื่องแล้ว'
+              : (lastSheetTime ? `ส่งออนไลน์แล้วล่าสุด ${lastSheetTime}` : 'ยังไม่ส่งออนไลน์');
           detail.textContent = `สถานะ: ${stateText} • ค้างส่งทั้งหมด ${pendingCount} กะ`;
         }
       }
@@ -1130,7 +1133,10 @@
 
       async function flushSyncQueue() {
         const keys = Object.keys(state.queue);
-        if (!keys.length) return;
+        if (!keys.length || state.syncingNow) return;
+        state.syncingNow = true;
+        updateSyncStatusUI();
+
         for (const k of keys) {
           const item = state.queue[k];
           if (!item) continue;
@@ -1145,6 +1151,7 @@
             break;
           }
         }
+        state.syncingNow = false;
         updateSyncStatusUI();
       }
 
@@ -1153,24 +1160,30 @@
         const bodyObj = buildSyncPayload(state.date, state.shift);
         state.queue[key] = bodyObj;
         saveQueueAndMeta();
-        state.syncingNow = true;
         updateSyncStatusUI();
 
         try {
           await flushSyncQueue();
-          state.syncingNow = false;
           if (!state.queue[key]) {
-            updateSyncStatusUI();
-            if (!silent) showToast('บันทึกในเครื่องและซิงก์ Google Sheets แล้ว');
-          } else {
-            updateSyncStatusUI();
-            if (!silent) showToast('บันทึกในเครื่องแล้ว (รอส่ง Google Sheets)');
+            if (!silent) showToast('เซฟในเครื่องและส่งออนไลน์แล้ว');
+          } else if (!silent) {
+            showToast('เซฟในเครื่องแล้ว (รอเน็ตค้างส่ง)');
           }
         } catch (_) {
-          state.syncingNow = false;
-          updateSyncStatusUI();
-          if (!silent) showToast('บันทึกในเครื่องแล้ว (รอส่ง Google Sheets)');
+          if (!silent) showToast('เซฟในเครื่องแล้ว (รอเน็ตค้างส่ง)');
         }
+      }
+
+      function scheduleAutoSync(delayMs = 1200) {
+        const key = shiftKeyOf(state.date, state.shift);
+        state.queue[key] = buildSyncPayload(state.date, state.shift);
+        saveQueueAndMeta();
+        updateSyncStatusUI();
+
+        clearTimeout(autoSyncTimer);
+        autoSyncTimer = setTimeout(() => {
+          syncShiftToSheets(true);
+        }, delayMs);
       }
 
       async function pullShiftFromSheets(silent) {
@@ -1311,6 +1324,7 @@
               const idx = Number(inp.dataset.idx);
               entry[chem][idx] = inp.value === '' ? '' : Number(inp.value);
               persistAll(false);
+              scheduleAutoSync();
               renderDailyTables();
             });
             inp.addEventListener('input', () => {
@@ -1318,6 +1332,7 @@
               const idx = Number(inp.dataset.idx);
               entry[chem][idx] = inp.value === '' ? '' : Number(inp.value);
               persistAll(false);
+              scheduleAutoSync();
             });
           });
 
@@ -1335,6 +1350,7 @@
               }
               entry[chem][idx] = Math.max(0, Number(base) + delta * step);
               persistAll(false);
+              scheduleAutoSync();
               renderDailyTables();
             });
           });
@@ -1956,6 +1972,7 @@
         const entry = ensureShiftData(state.date, state.shift);
         entry.rates.pac = Math.max(0, Number(e.target.value) || 0);
         persistAll(false);
+        scheduleAutoSync();
         renderAll();
       });
 
@@ -1963,6 +1980,7 @@
         const entry = ensureShiftData(state.date, state.shift);
         entry.rates.nao = Math.max(0, Number(e.target.value) || 0);
         persistAll(false);
+        scheduleAutoSync();
         renderAll();
       });
 
@@ -1970,11 +1988,13 @@
         ensureShiftData(state.date, state.shift);
         state.store[state.date][state.shift] = createEmptyShift(state.shift);
         persistAll(false);
+        scheduleAutoSync();
         renderAll();
-        showToast('ล้างข้อมูลกะนี้ในเครื่องแล้ว');
+        showToast('ล้างข้อมูลกะนี้ในเครื่องแล้ว (กำลังอัปเดตออนไลน์)');
       });
 
       on('bottomRecordBtn', 'click', async () => {
+        clearTimeout(autoSyncTimer);
         persistAll(true);
         await syncShiftToSheets(false);
       });
@@ -1998,6 +2018,7 @@
         }
         state.store = snaps[0].store;
         persistAll(false);
+        scheduleAutoSync();
         renderAll();
         showToast('กู้คืนข้อมูลล่าสุดในเครื่องแล้ว');
       });
