@@ -21,6 +21,9 @@
       --saved-fg: #047857;
       --saved-bg: #ecfdf5;
       --saved-bd: #10b981;
+      --inherit-fg: #1d4ed8;
+      --inherit-bg: #eff6ff;
+      --inherit-bd: #93c5fd;
       --warn-bg: #fffbeb;
       --warn-fg: #b45309;
       --danger: #dc2626;
@@ -82,6 +85,13 @@
       color: #d1fae5;
       font-size: 11.5px;
       font-weight: 600;
+      max-width: 100%;
+    }
+
+    .status-pill.pending {
+      background: rgba(245, 158, 11, 0.25);
+      border-color: rgba(253, 230, 138, 0.65);
+      color: #fef3c7;
     }
 
     .date-group {
@@ -293,6 +303,12 @@
       background: var(--saved-bg);
     }
 
+    .actual-input.inherited-val {
+      color: var(--inherit-fg);
+      border-color: var(--inherit-bd);
+      background: var(--inherit-bg);
+    }
+
     .unload-badge {
       display: inline-block;
       padding: 3px 6px;
@@ -363,6 +379,35 @@
     }
 
     .card h3 { margin: 0; font-size: 15px; color: var(--navy); }
+
+    details.fold-card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 12px;
+    }
+
+    details.fold-card > summary {
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--navy);
+      list-style: none;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    details.fold-card > summary::after {
+      content: "เปิดตั้งค่า";
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    details.fold-card[open] > summary::after { content: "ซ่อน"; }
+    details.fold-card[open] > summary { margin-bottom: 10px; }
+    .fold-body { display: flex; flex-direction: column; gap: 10px; }
 
     .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .form-grid label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; color: var(--muted); }
@@ -504,7 +549,7 @@
         <div>
           <h1 class="hero-title">Chemical Tank Level &amp; Consumption Monitoring</h1>
           <div class="hero-sub">PAC &amp; NaOCl (Pretreatment) • 2-Shift Monitoring</div>
-          <div class="status-pill" id="saveStatusBadge">พร้อมบันทึก</div>
+          <div class="status-pill" id="saveStatusBadge">เครื่อง: พร้อม • Sheets: รอซิงก์</div>
         </div>
         <div class="date-group">
           <button type="button" class="date-nav-btn" id="prevDayBtn" title="วันก่อนหน้า">‹</button>
@@ -593,31 +638,20 @@
     <!-- Tab 5: Sync & Backup -->
     <section class="panel" id="panel-sync">
       <div class="card">
-        <h3>Google Sheets Sync</h3>
-        <div class="full-field">
-          <span>Apps Script Web App URL (/exec)</span>
-          <input type="text" id="sheetUrlInput" />
-        </div>
-        <div class="form-grid">
-          <label>Token
-            <input type="text" id="sheetTokenInput" />
-          </label>
-          <label>ผู้บันทึก (Updated By)
-            <input type="text" id="sheetByInput" />
-          </label>
-        </div>
+        <h3>Google Sheets (ปลายทางออนไลน์)</h3>
+        <div class="hint">แอปเก็บข้อมูลหลักในเครื่อง (LocalStorage) และส่งซิงก์เข้า <strong>Google Sheets</strong> ผ่าน Apps Script (ไม่ได้เซฟไฟล์ลง Google Drive โดยตรง)</div>
+        <div class="hint" id="syncStatusText">สถานะ: ยังไม่ได้ซิงก์รอบนี้ • ค้างส่ง 0 รายการ</div>
         <div class="action-row">
-          <button type="button" class="btn btn-primary" id="saveSyncConfigBtn">บันทึกการตั้งค่า</button>
+          <button type="button" class="btn btn-emerald" id="syncNowBtn">ซิงก์เดี๋ยวนี้</button>
           <button type="button" class="btn btn-soft" id="pullFromSheetBtn">ดึงข้อมูลจากชีต</button>
         </div>
-        <div class="hint" id="syncStatusText">สถานะซิงก์: พร้อมใช้งาน</div>
       </div>
 
       <div class="card">
-        <h3>สำรองและกู้คืนข้อมูล (Rolling Backup)</h3>
+        <h3>สำรองและกู้คืนในเครื่อง</h3>
         <div class="hint" id="backupInfoText">สแนปชอตสำรอง: 0 ชุด</div>
         <div class="action-row">
-          <button type="button" class="btn btn-emerald" id="restoreLatestBtn">กู้คืนล่าสุด</button>
+          <button type="button" class="btn btn-soft" id="restoreLatestBtn">กู้คืนล่าสุด</button>
           <button type="button" class="btn btn-soft" id="exportCsvBtn">Export CSV</button>
         </div>
         <div class="action-row">
@@ -626,6 +660,25 @@
         </div>
         <input type="file" id="importJsonFile" accept="application/json" style="display:none;" />
       </div>
+
+      <details class="fold-card" id="syncSettingsFold">
+        <summary>ตั้งค่าการเชื่อมต่อ Google Sheets</summary>
+        <div class="fold-body">
+          <div class="full-field">
+            <span>Apps Script Web App URL (/exec)</span>
+            <input type="text" id="sheetUrlInput" />
+          </div>
+          <div class="form-grid">
+            <label>Token
+              <input type="text" id="sheetTokenInput" />
+            </label>
+            <label>ผู้บันทึก (Updated By)
+              <input type="text" id="sheetByInput" />
+            </label>
+          </div>
+          <button type="button" class="btn btn-primary" id="saveSyncConfigBtn">บันทึกการตั้งค่า</button>
+        </div>
+      </details>
     </section>
   </div>
 
@@ -685,7 +738,7 @@
   <div class="modal-backdrop" id="dataModal">
     <div class="modal-card">
       <div style="display:flex;justify-content:space-between;align-items:center;">
-        <strong>Saved Shift Data</strong>
+        <strong>Saved Shift Data (ในเครื่อง)</strong>
         <button type="button" class="btn btn-soft" id="closeDataBtn" style="padding:6px 10px;">ปิด</button>
       </div>
       <button type="button" class="btn btn-emerald" id="modalPullSheetBtn">ดึงข้อมูลกะนี้จาก Google Sheets</button>
@@ -702,6 +755,8 @@
       const BACKUP_KEY = 'chem_backup_snapshots_v1';
       const PREFS_KEY = 'chem_export_prefs_v1';
       const SYNC_CONFIG_KEY = 'chem_sync_config_v1';
+      const SYNC_QUEUE_KEY = 'chem_sync_queue_v1';
+      const SYNC_META_KEY = 'chem_sync_meta_v1';
 
       const DEFAULT_SYNC = {
         url: 'https://script.google.com/macros/s/AKfycbxcSRXvIkEROomKe7HWPDYWOfU4a9Y1AiK-Jv4iw1LNekRcE2bkHi_ywSm5S6p_v-7X/exec',
@@ -723,6 +778,13 @@
         const m = String(d.getMonth() + 1).padStart(2, '0');
         const day = String(d.getDate()).padStart(2, '0');
         return `${y}-${m}-${day}`;
+      }
+
+      function addDaysISO(iso, days) {
+        const safeIso = /^\d{4}-\d{2}-\d{2}$/.test(iso || '') ? iso : todayISO();
+        const [y, m, d] = safeIso.split('-').map(Number);
+        const dt = new Date(y, m - 1, d + days);
+        return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
       }
 
       function formatThaiDateBadge(iso) {
@@ -751,6 +813,10 @@
         };
       }
 
+      function isEmptyVal(v) {
+        return v === '' || v === null || v === undefined;
+      }
+
       function hasAnyValue(store) {
         if (!store || typeof store !== 'object') return false;
         for (const dateKey of Object.keys(store)) {
@@ -760,7 +826,7 @@
             const s = day[sh];
             if (!s || typeof s !== 'object') continue;
             const hit = [...(Array.isArray(s.pac) ? s.pac : []), ...(Array.isArray(s.nao) ? s.nao : [])]
-              .some(v => v !== '' && v !== null && v !== undefined);
+              .some(v => !isEmptyVal(v));
             if (hit) return true;
           }
         }
@@ -807,12 +873,39 @@
           updatedBy: (syncRaw && syncRaw.updatedBy) ? String(syncRaw.updatedBy) : DEFAULT_SYNC.updatedBy
         };
 
-        return { store, date, shift, tab: 'daily', prefs: { scale, format, quality }, sync, lastSavedTime: '' };
+        const queueRaw = safeParse(localStorage.getItem(SYNC_QUEUE_KEY), {});
+        const queue = (queueRaw && typeof queueRaw === 'object' && !Array.isArray(queueRaw)) ? queueRaw : {};
+
+        const metaRaw = safeParse(localStorage.getItem(SYNC_META_KEY), {});
+        const syncMeta = (metaRaw && typeof metaRaw === 'object' && !Array.isArray(metaRaw)) ? metaRaw : {};
+
+        return {
+          store, date, shift, tab: 'daily',
+          prefs: { scale, format, quality },
+          sync, queue, syncMeta,
+          localTime: '', syncingNow: false
+        };
       }
 
       const state = loadInitialState();
       let currentReportBlob = null;
       let regenTimer = null;
+
+      function nowHHMM() {
+        const d = new Date();
+        return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+      }
+
+      function shiftKeyOf(dateKey, shiftKey) {
+        return `${dateKey}__${shiftKey}`;
+      }
+
+      function saveQueueAndMeta() {
+        try {
+          localStorage.setItem(SYNC_QUEUE_KEY, JSON.stringify(state.queue));
+          localStorage.setItem(SYNC_META_KEY, JSON.stringify(state.syncMeta));
+        } catch (_) {}
+      }
 
       function getSyncConfig() {
         const uEl = document.getElementById('sheetUrlInput');
@@ -829,8 +922,7 @@
         const cfg = getSyncConfig();
         state.sync = cfg;
         try { localStorage.setItem(SYNC_CONFIG_KEY, JSON.stringify(cfg)); } catch (_) {}
-        const st = document.getElementById('syncStatusText');
-        if (st) st.textContent = 'สถานะซิงก์: บันทึกการตั้งค่าแล้ว';
+        updateSyncStatusUI();
         showToast('บันทึกการตั้งค่า Google Sheets แล้ว');
       }
 
@@ -855,9 +947,31 @@
         return entry;
       }
 
-      function nowHHMM() {
-        const d = new Date();
-        return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+      function getEffectiveChemValues(dateKey, shiftKey, chemKey) {
+        const entry = ensureShiftData(dateKey, shiftKey);
+        const vals = entry[chemKey].slice();
+        const inherited = vals.map(() => false);
+
+        if (shiftKey === 'night' && isEmptyVal(vals[0])) {
+          const morning = state.store[dateKey] && state.store[dateKey].morning;
+          const mVal = morning && Array.isArray(morning[chemKey]) ? morning[chemKey][3] : '';
+          if (!isEmptyVal(mVal)) {
+            vals[0] = mVal;
+            inherited[0] = true;
+          }
+        }
+
+        if (shiftKey === 'morning' && isEmptyVal(vals[0])) {
+          const prevDate = addDaysISO(dateKey, -1);
+          const prevNight = state.store[prevDate] && state.store[prevDate].night;
+          const nVal = prevNight && Array.isArray(prevNight[chemKey]) ? prevNight[chemKey][3] : '';
+          if (!isEmptyVal(nVal)) {
+            vals[0] = nVal;
+            inherited[0] = true;
+          }
+        }
+
+        return { vals, inherited };
       }
 
       function updateBackupInfo() {
@@ -869,7 +983,37 @@
         el.textContent = `สแนปชอตสำรอง: ${count} ชุด (ล่าสุด ${latest})`;
       }
 
-      function persistAll(createSnapshot, statusLabel) {
+      function updateSyncStatusUI() {
+        const badge = document.getElementById('saveStatusBadge');
+        const detail = document.getElementById('syncStatusText');
+        const key = shiftKeyOf(state.date, state.shift);
+        const pendingCount = Object.keys(state.queue).length;
+        const isPendingHere = !!state.queue[key];
+        const lastSheetTime = state.syncMeta[key];
+
+        const localPart = state.localTime ? `เครื่อง ${state.localTime}` : 'เครื่องพร้อม';
+        let sheetPart = 'Sheets รอซิงก์';
+        if (state.syncingNow) {
+          sheetPart = 'กำลังส่ง Sheets...';
+        } else if (isPendingHere) {
+          sheetPart = 'รอส่ง Sheets';
+        } else if (lastSheetTime) {
+          sheetPart = `Sheets ${lastSheetTime} ✓`;
+        }
+
+        if (badge) {
+          badge.textContent = `${localPart} • ${sheetPart}`;
+          badge.classList.toggle('pending', isPendingHere || pendingCount > 0);
+        }
+        if (detail) {
+          const stateText = isPendingHere
+            ? 'กะนี้ค้างส่งเข้า Google Sheets (เก็บในเครื่องแล้ว)'
+            : (lastSheetTime ? `ซิงก์กะนี้สำเร็จล่าสุด ${lastSheetTime}` : 'ยังไม่ได้ซิงก์กะนี้');
+          detail.textContent = `สถานะ: ${stateText} • ค้างส่งทั้งหมด ${pendingCount} กะ`;
+        }
+      }
+
+      function persistAll(createSnapshot) {
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(state.store));
           localStorage.setItem(LAST_SESSION_KEY, JSON.stringify({ date: state.date, shift: state.shift }));
@@ -879,10 +1023,8 @@
             list.unshift({ ts: new Date().toISOString(), label: nowHHMM(), store: JSON.parse(JSON.stringify(state.store)) });
             localStorage.setItem(BACKUP_KEY, JSON.stringify(list.slice(0, 5)));
           }
-          const hhmm = nowHHMM();
-          state.lastSavedTime = hhmm;
-          const badge = document.getElementById('saveStatusBadge');
-          if (badge) badge.textContent = statusLabel || `บันทึกแล้ว ${hhmm}`;
+          state.localTime = nowHHMM();
+          updateSyncStatusUI();
           updateBackupInfo();
         } catch (_) {}
       }
@@ -902,7 +1044,7 @@
         const cons = new Array(len).fill(null);
         const isUnload = new Array(len).fill(false);
 
-        const nums = values.map(v => (v === '' || v === null || v === undefined || Number.isNaN(Number(v)) ? null : Number(v)));
+        const nums = values.map(v => (isEmptyVal(v) || Number.isNaN(Number(v)) ? null : Number(v)));
         const firstIdx = nums.findIndex(v => v !== null);
         if (firstIdx === -1) {
           return { plans, cons, isUnload, totalCons: 0, totalPlan: rate * Math.max(len - 1, 1) };
@@ -936,12 +1078,14 @@
         return { plans, cons, isUnload, totalCons, totalPlan };
       }
 
-      async function syncShiftToSheets() {
+      function buildSyncPayload(dateKey, shiftKey) {
         const cfg = getSyncConfig();
-        const entry = ensureShiftData(state.date, state.shift);
-        const times = (SHIFTS[state.shift] || SHIFTS.morning).times;
-        const pacCalc = computeChem(entry.pac, entry.rates.pac);
-        const naoCalc = computeChem(entry.nao, entry.rates.nao);
+        const entry = ensureShiftData(dateKey, shiftKey);
+        const times = (SHIFTS[shiftKey] || SHIFTS.morning).times;
+        const pacEff = getEffectiveChemValues(dateKey, shiftKey, 'pac').vals;
+        const naoEff = getEffectiveChemValues(dateKey, shiftKey, 'nao').vals;
+        const pacCalc = computeChem(pacEff, entry.rates.pac);
+        const naoCalc = computeChem(naoEff, entry.rates.nao);
 
         const rows = [];
         times.forEach((t, i) => {
@@ -949,7 +1093,7 @@
             chem: 'PAC',
             time: t,
             plan: pacCalc.plans[i] === null ? '' : pacCalc.plans[i],
-            actual: entry.pac[i] === '' ? '' : Number(entry.pac[i]),
+            actual: isEmptyVal(pacEff[i]) ? '' : Number(pacEff[i]),
             consumption: pacCalc.cons[i] === null ? '' : pacCalc.cons[i],
             isUnload: !!pacCalc.isUnload[i]
           });
@@ -957,53 +1101,81 @@
             chem: 'NaOCl',
             time: t,
             plan: naoCalc.plans[i] === null ? '' : naoCalc.plans[i],
-            actual: entry.nao[i] === '' ? '' : Number(entry.nao[i]),
+            actual: isEmptyVal(naoEff[i]) ? '' : Number(naoEff[i]),
             consumption: naoCalc.cons[i] === null ? '' : naoCalc.cons[i],
             isUnload: !!naoCalc.isUnload[i]
           });
         });
 
-        const badge = document.getElementById('saveStatusBadge');
-        const st = document.getElementById('syncStatusText');
-        if (badge) badge.textContent = 'กำลังซิงก์...';
-        if (st) st.textContent = 'สถานะซิงก์: กำลังส่งข้อมูลเข้า Google Sheets...';
+        return {
+          token: cfg.token,
+          date: dateKey,
+          shift: shiftKey === 'night' ? 'NIGHT' : 'MORNING',
+          payload: { rates: entry.rates, pac: pacEff, nao: naoEff, savedAt: entry.savedAt },
+          rows,
+          updatedBy: cfg.updatedBy
+        };
+      }
+
+      async function postSyncPayload(bodyObj) {
+        const cfg = getSyncConfig();
+        const res = await fetch(cfg.url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(bodyObj)
+        });
+        const json = await res.json();
+        return !!(json && json.ok);
+      }
+
+      async function flushSyncQueue() {
+        const keys = Object.keys(state.queue);
+        if (!keys.length) return;
+        for (const k of keys) {
+          const item = state.queue[k];
+          if (!item) continue;
+          try {
+            const ok = await postSyncPayload(item);
+            if (ok) {
+              delete state.queue[k];
+              state.syncMeta[k] = nowHHMM();
+              saveQueueAndMeta();
+            }
+          } catch (_) {
+            break;
+          }
+        }
+        updateSyncStatusUI();
+      }
+
+      async function syncShiftToSheets(silent) {
+        const key = shiftKeyOf(state.date, state.shift);
+        const bodyObj = buildSyncPayload(state.date, state.shift);
+        state.queue[key] = bodyObj;
+        saveQueueAndMeta();
+        state.syncingNow = true;
+        updateSyncStatusUI();
 
         try {
-          const res = await fetch(cfg.url, {
-            method: 'POST',
-            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify({
-              token: cfg.token,
-              date: state.date,
-              shift: state.shift === 'night' ? 'NIGHT' : 'MORNING',
-              payload: entry,
-              rows,
-              updatedBy: cfg.updatedBy
-            })
-          });
-          const json = await res.json();
-          if (json && json.ok) {
-            const hhmm = nowHHMM();
-            if (badge) badge.textContent = `บันทึกแล้ว ${hhmm} ✓`;
-            if (st) st.textContent = `สถานะซิงก์: สำเร็จล่าสุด ${hhmm}`;
-            showToast('บันทึกและซิงก์ Google Sheets สำเร็จ!');
+          await flushSyncQueue();
+          state.syncingNow = false;
+          if (!state.queue[key]) {
+            updateSyncStatusUI();
+            if (!silent) showToast('บันทึกในเครื่องและซิงก์ Google Sheets แล้ว');
           } else {
-            if (badge) badge.textContent = 'บันทึกในเครื่องแล้ว';
-            if (st) st.textContent = 'สถานะซิงก์: ไม่สำเร็จ (' + ((json && json.error) || 'error') + ')';
-            showToast('บันทึกในเครื่องแล้ว แต่ซิงก์ไม่สำเร็จ');
+            updateSyncStatusUI();
+            if (!silent) showToast('บันทึกในเครื่องแล้ว (รอส่ง Google Sheets)');
           }
         } catch (_) {
-          if (badge) badge.textContent = 'บันทึกในเครื่องแล้ว';
-          if (st) st.textContent = 'สถานะซิงก์: เชื่อมต่อไม่ได้ (เก็บในเครื่องแล้ว)';
-          showToast('บันทึกในเครื่องแล้ว แต่ซิงก์ไม่สำเร็จ');
+          state.syncingNow = false;
+          updateSyncStatusUI();
+          if (!silent) showToast('บันทึกในเครื่องแล้ว (รอส่ง Google Sheets)');
         }
       }
 
       async function pullShiftFromSheets(silent) {
         const cfg = getSyncConfig();
         const shiftParam = state.shift === 'night' ? 'NIGHT' : 'MORNING';
-        const st = document.getElementById('syncStatusText');
-        if (st) st.textContent = 'สถานะซิงก์: กำลังดึงข้อมูลจากชีต...';
         if (!silent) showToast('กำลังดึงข้อมูลจากชีต...');
 
         try {
@@ -1019,17 +1191,18 @@
             }
             if (Array.isArray(d.pac)) entry.pac = d.pac.slice(0, entry.pac.length);
             if (Array.isArray(d.nao)) entry.nao = d.nao.slice(0, entry.nao.length);
-            persistAll(false, 'ดึงจากชีตแล้ว ✓');
+            const key = shiftKeyOf(state.date, state.shift);
+            delete state.queue[key];
+            state.syncMeta[key] = nowHHMM();
+            saveQueueAndMeta();
+            persistAll(false);
             renderAll();
-            if (st) st.textContent = 'สถานะซิงก์: ดึงข้อมูลจากชีตสำเร็จ';
-            if (!silent) showToast('ดึงข้อมูลจากชีตเรียบร้อย');
-          } else {
-            if (st) st.textContent = 'สถานะซิงก์: ไม่พบข้อมูลกะนี้ในชีต';
-            if (!silent) showToast('ไม่พบข้อมูลกะนี้ในชีต');
+            if (!silent) showToast('ดึงข้อมูลจาก Google Sheets แล้ว');
+          } else if (!silent) {
+            showToast('ไม่พบข้อมูลกะนี้ในชีต');
           }
         } catch (_) {
-          if (st) st.textContent = 'สถานะซิงก์: ดึงข้อมูลไม่สำเร็จ';
-          if (!silent) showToast('เชื่อมต่อชีตไม่สำเร็จ');
+          if (!silent) showToast('เชื่อมต่อ Google Sheets ไม่สำเร็จ');
         }
       }
 
@@ -1037,18 +1210,12 @@
         persistAll(false);
         renderAll();
         const entry = ensureShiftData(state.date, state.shift);
-        const hasLocal = [...entry.pac, ...entry.nao].some(v => v !== '');
+        const hasLocal = [...entry.pac, ...entry.nao].some(v => !isEmptyVal(v));
         if (!hasLocal) pullShiftFromSheets(true);
       }
 
       function shiftDateBy(days) {
-        const safeIso = /^\d{4}-\d{2}-\d{2}$/.test(state.date || '') ? state.date : todayISO();
-        const [y, m, d] = safeIso.split('-').map(Number);
-        const dt = new Date(y, m - 1, d + days);
-        const yy = dt.getFullYear();
-        const mm = String(dt.getMonth() + 1).padStart(2, '0');
-        const dd = String(dt.getDate()).padStart(2, '0');
-        state.date = `${yy}-${mm}-${dd}`;
+        state.date = addDaysISO(state.date, days);
         onDateOrShiftChanged();
       }
 
@@ -1065,16 +1232,19 @@
           ];
 
           container.innerHTML = configs.map(cfg => {
-            const vals = entry[cfg.key];
+            const { vals, inherited } = getEffectiveChemValues(state.date, state.shift, cfg.key);
             const calc = computeChem(vals, cfg.rate);
             const lph = (cfg.rate / 4).toFixed(1).replace(/\.0$/, '');
-            const hasAny = vals.some(v => v !== '');
+            const hasAny = vals.some(v => !isEmptyVal(v));
             const diff = calc.totalCons - calc.totalPlan;
             const diffPct = calc.totalPlan > 0 ? ((diff / calc.totalPlan) * 100).toFixed(1) : '0.0';
 
             const rowsHtml = times.map((t, idx) => {
               const rawVal = vals[idx];
-              const isSaved = rawVal !== '';
+              const isInherited = !!inherited[idx];
+              const isSaved = !isEmptyVal(entry[cfg.key][idx]);
+              const cls = isInherited ? 'inherited-val' : (isSaved ? 'saved-val' : '');
+              const titleAttr = isInherited ? ' title="ดึงอัตโนมัติจากกะก่อนหน้า (แก้และบันทึกได้)"' : '';
               const planDisplay = calc.plans[idx] === null ? '—' : calc.plans[idx];
               let consHtml = '—';
               if (calc.isUnload[idx]) {
@@ -1091,7 +1261,7 @@
                   <td>
                     <div class="actual-control">
                       <button type="button" class="step-btn" data-chem="${cfg.key}" data-idx="${idx}" data-delta="-1">−</button>
-                      <input type="number" inputmode="numeric" class="actual-input ${isSaved ? 'saved-val' : ''}" data-chem="${cfg.key}" data-idx="${idx}" value="${rawVal}" placeholder="—" />
+                      <input type="number" inputmode="numeric" class="actual-input ${cls}" data-chem="${cfg.key}" data-idx="${idx}" value="${rawVal}" placeholder="—"${titleAttr} />
                       <button type="button" class="step-btn" data-chem="${cfg.key}" data-idx="${idx}" data-delta="1">+</button>
                     </div>
                   </td>
@@ -1157,17 +1327,11 @@
               const idx = Number(btn.dataset.idx);
               const delta = Number(btn.dataset.delta);
               const step = STEPS[chem];
+              const effVals = getEffectiveChemValues(state.date, state.shift, chem).vals;
 
               let base = entry[chem][idx];
-              if (base === '' || base === null || base === undefined) {
-                let prevVal = 0;
-                for (let i = idx - 1; i >= 0; i--) {
-                  if (entry[chem][i] !== '' && entry[chem][i] !== null && entry[chem][i] !== undefined) {
-                    prevVal = Number(entry[chem][i]);
-                    break;
-                  }
-                }
-                base = prevVal;
+              if (isEmptyVal(base)) {
+                base = !isEmptyVal(effVals[idx]) ? effVals[idx] : 0;
               }
               entry[chem][idx] = Math.max(0, Number(base) + delta * step);
               persistAll(false);
@@ -1195,7 +1359,7 @@
 
           const times = (SHIFTS[state.shift] || SHIFTS.morning).times;
           const calc = computeChem(values, rate);
-          const nums = values.map(v => (v === '' ? null : Number(v)));
+          const nums = values.map(v => (isEmptyVal(v) ? null : Number(v)));
           const planSeries = calc.plans.map((p, i) => (calc.isUnload[i] && nums[i] !== null ? nums[i] : p));
           const validPts = [...nums, ...planSeries].filter(v => typeof v === 'number' && !Number.isNaN(v));
           const minV = validPts.length ? Math.min(...validPts) : 0;
@@ -1323,8 +1487,10 @@
 
       function drawSummaryCanvas() {
         const entry = ensureShiftData(state.date, state.shift);
-        const pacCalc = computeChem(entry.pac, entry.rates.pac);
-        const naoCalc = computeChem(entry.nao, entry.rates.nao);
+        const pacVals = getEffectiveChemValues(state.date, state.shift, 'pac').vals;
+        const naoVals = getEffectiveChemValues(state.date, state.shift, 'nao').vals;
+        const pacCalc = computeChem(pacVals, entry.rates.pac);
+        const naoCalc = computeChem(naoVals, entry.rates.nao);
         drawSingleSummaryCanvas('pacSummaryCanvas', 'pacSummaryText', 'PAC', pacCalc, '#22c55e', '#94a3b8');
         drawSingleSummaryCanvas('naoSummaryCanvas', 'naoSummaryText', 'NaOCl', naoCalc, '#0ea5e9', '#cbd5e1');
       }
@@ -1362,11 +1528,12 @@
 
           renderDailyTables();
           if (state.tab === 'trend') {
-            drawTrendCanvas('pacTrendCanvas', entry.pac, entry.rates.pac, '#16a34a');
-            drawTrendCanvas('naoTrendCanvas', entry.nao, entry.rates.nao, '#0284c7');
+            drawTrendCanvas('pacTrendCanvas', getEffectiveChemValues(state.date, state.shift, 'pac').vals, entry.rates.pac, '#16a34a');
+            drawTrendCanvas('naoTrendCanvas', getEffectiveChemValues(state.date, state.shift, 'nao').vals, entry.rates.nao, '#0284c7');
           } else if (state.tab === 'summary') {
             drawSummaryCanvas();
           }
+          updateSyncStatusUI();
           updateBackupInfo();
         } catch (err) {
           console.error('renderAll error:', err);
@@ -1376,6 +1543,8 @@
       function generateReportCanvas() {
         const entry = ensureShiftData(state.date, state.shift);
         const times = (SHIFTS[state.shift] || SHIFTS.morning).times;
+        const pacVals = getEffectiveChemValues(state.date, state.shift, 'pac').vals;
+        const naoVals = getEffectiveChemValues(state.date, state.shift, 'nao').vals;
         const scale = state.prefs.scale;
         const baseW = 1200;
         const baseH = 2040;
@@ -1406,12 +1575,12 @@
 
         let y = 225;
         const blocks = [
-          { key: 'pac', title: 'PAC', rate: entry.rates.pac, color: '#22c55e', bg: '#f0fdf4' },
-          { key: 'nao', title: 'NaOCl (Pretreatment)', rate: entry.rates.nao, color: '#0ea5e9', bg: '#f0f9ff' }
+          { key: 'pac', vals: pacVals, title: 'PAC', rate: entry.rates.pac, color: '#22c55e', bg: '#f0fdf4' },
+          { key: 'nao', vals: naoVals, title: 'NaOCl (Pretreatment)', rate: entry.rates.nao, color: '#0ea5e9', bg: '#f0f9ff' }
         ];
 
         blocks.forEach(b => {
-          const calc = computeChem(entry[b.key], b.rate);
+          const calc = computeChem(b.vals, b.rate);
           ctx.fillStyle = '#ffffff';
           ctx.fillRect(60, y, baseW - 120, 440);
           ctx.fillStyle = b.color;
@@ -1434,7 +1603,7 @@
             ctx.font = '22px sans-serif';
             ctx.fillText(t, cols[0], ry);
             ctx.fillText(calc.plans[i] === null ? '—' : String(calc.plans[i]), cols[1], ry);
-            ctx.fillText(entry[b.key][i] === '' ? '—' : String(entry[b.key][i]), cols[2], ry);
+            ctx.fillText(isEmptyVal(b.vals[i]) ? '—' : String(b.vals[i]), cols[2], ry);
             const cText = calc.isUnload[i] ? 'Unloading' : (typeof calc.cons[i] === 'number' ? String(calc.cons[i]) : '—');
             const isOverSlot = typeof calc.cons[i] === 'number' && calc.cons[i] > b.rate;
             ctx.fillStyle = calc.isUnload[i] ? '#b45309' : (isOverSlot ? '#dc2626' : '#047857');
@@ -1461,7 +1630,7 @@
           ctx.fillText(title, x + 22, yTop + 36);
 
           const calc = computeChem(values, rate);
-          const nums = values.map(v => (v === '' || v === null || v === undefined || Number.isNaN(Number(v)) ? null : Number(v)));
+          const nums = values.map(v => (isEmptyVal(v) || Number.isNaN(Number(v)) ? null : Number(v)));
           const planSeries = calc.plans.map((p, i) => (calc.isUnload[i] && nums[i] !== null ? nums[i] : p));
           const validPts = [...nums, ...planSeries].filter(v => typeof v === 'number' && !Number.isNaN(v));
           const minV = validPts.length ? Math.min(...validPts) : 0;
@@ -1570,8 +1739,8 @@
         const chartW = (baseW - 120 - chartGap) / 2;
         const chartY = y + 8;
         const chartH = 380;
-        drawMiniTrendCard(60, chartY, chartW, chartH, 'PAC Trend (L)', entry.pac, entry.rates.pac, '#16a34a', '#dcfce7');
-        drawMiniTrendCard(60 + chartW + chartGap, chartY, chartW, chartH, 'NaOCl Trend (L)', entry.nao, entry.rates.nao, '#0284c7', '#e0f2fe');
+        drawMiniTrendCard(60, chartY, chartW, chartH, 'PAC Trend (L)', pacVals, entry.rates.pac, '#16a34a', '#dcfce7');
+        drawMiniTrendCard(60 + chartW + chartGap, chartY, chartW, chartH, 'NaOCl Trend (L)', naoVals, entry.rates.nao, '#0284c7', '#e0f2fe');
 
         function drawMiniSummaryCard(x, yTop, w, h, title, calc, actualColor, planColor) {
           const isOver = calc.totalCons > calc.totalPlan;
@@ -1640,8 +1809,8 @@
 
         const sumY = chartY + chartH + 28;
         const sumH = 330;
-        const pacCalcSum = computeChem(entry.pac, entry.rates.pac);
-        const naoCalcSum = computeChem(entry.nao, entry.rates.nao);
+        const pacCalcSum = computeChem(pacVals, entry.rates.pac);
+        const naoCalcSum = computeChem(naoVals, entry.rates.nao);
         drawMiniSummaryCard(60, sumY, chartW, sumH, 'PAC Summary (L)', pacCalcSum, '#22c55e', '#94a3b8');
         drawMiniSummaryCard(60 + chartW + chartGap, sumY, chartW, sumH, 'NaOCl Summary (L)', naoCalcSum, '#0ea5e9', '#cbd5e1');
 
@@ -1703,10 +1872,12 @@
           ['morning', 'night'].forEach(sh => {
             const s = state.store[d] && state.store[d][sh];
             if (!s) return;
-            const has = [...(Array.isArray(s.pac) ? s.pac : []), ...(Array.isArray(s.nao) ? s.nao : [])].some(v => v !== '');
+            const pacEff = getEffectiveChemValues(d, sh, 'pac').vals;
+            const naoEff = getEffectiveChemValues(d, sh, 'nao').vals;
+            const has = [...pacEff, ...naoEff].some(v => !isEmptyVal(v));
             if (!has) return;
-            const pacC = computeChem(s.pac || [], (s.rates && s.rates.pac !== undefined) ? s.rates.pac : DEFAULT_RATES.pac).totalCons;
-            const naoC = computeChem(s.nao || [], (s.rates && s.rates.nao !== undefined) ? s.rates.nao : DEFAULT_RATES.nao).totalCons;
+            const pacC = computeChem(pacEff, (s.rates && s.rates.pac !== undefined) ? s.rates.pac : DEFAULT_RATES.pac).totalCons;
+            const naoC = computeChem(naoEff, (s.rates && s.rates.nao !== undefined) ? s.rates.nao : DEFAULT_RATES.nao).totalCons;
             items.push({ d, sh, pacC, naoC });
           });
         });
@@ -1749,6 +1920,7 @@
       });
 
       on('saveSyncConfigBtn', 'click', saveSyncConfig);
+      on('syncNowBtn', 'click', () => syncShiftToSheets(false));
       on('pullFromSheetBtn', 'click', () => pullShiftFromSheets(false));
       on('modalPullSheetBtn', 'click', async () => {
         await pullShiftFromSheets(false);
@@ -1799,12 +1971,12 @@
         state.store[state.date][state.shift] = createEmptyShift(state.shift);
         persistAll(false);
         renderAll();
-        showToast('ล้างข้อมูลกะนี้แล้ว');
+        showToast('ล้างข้อมูลกะนี้ในเครื่องแล้ว');
       });
 
       on('bottomRecordBtn', 'click', async () => {
         persistAll(true);
-        await syncShiftToSheets();
+        await syncShiftToSheets(false);
       });
 
       on('bottomDataBtn', 'click', () => {
@@ -1827,20 +1999,22 @@
         state.store = snaps[0].store;
         persistAll(false);
         renderAll();
-        showToast('กู้คืนข้อมูลล่าสุดแล้ว');
+        showToast('กู้คืนข้อมูลล่าสุดในเครื่องแล้ว');
       });
 
       on('exportCsvBtn', 'click', () => {
         const entry = ensureShiftData(state.date, state.shift);
         const times = (SHIFTS[state.shift] || SHIFTS.morning).times;
-        const pacC = computeChem(entry.pac, entry.rates.pac);
-        const naoC = computeChem(entry.nao, entry.rates.nao);
+        const pacVals = getEffectiveChemValues(state.date, state.shift, 'pac').vals;
+        const naoVals = getEffectiveChemValues(state.date, state.shift, 'nao').vals;
+        const pacC = computeChem(pacVals, entry.rates.pac);
+        const naoC = computeChem(naoVals, entry.rates.nao);
         const lines = ['Date,Shift,Time,PAC_Plan,PAC_Actual,PAC_Cons,NaOCl_Plan,NaOCl_Actual,NaOCl_Cons'];
         times.forEach((t, i) => {
           lines.push([
             state.date, state.shift, t,
-            pacC.plans[i] !== null ? pacC.plans[i] : '', entry.pac[i], pacC.cons[i] !== null ? pacC.cons[i] : '',
-            naoC.plans[i] !== null ? naoC.plans[i] : '', entry.nao[i], naoC.cons[i] !== null ? naoC.cons[i] : ''
+            pacC.plans[i] !== null ? pacC.plans[i] : '', pacVals[i], pacC.cons[i] !== null ? pacC.cons[i] : '',
+            naoC.plans[i] !== null ? naoC.plans[i] : '', naoVals[i], naoC.cons[i] !== null ? naoC.cons[i] : ''
           ].join(','));
         });
         const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
@@ -1871,7 +2045,7 @@
           state.store = parsed;
           persistAll(true);
           renderAll();
-          showToast('นำเข้าข้อมูลสำเร็จ');
+          showToast('นำเข้าข้อมูลในเครื่องสำเร็จ');
         }
       });
 
@@ -1927,14 +2101,19 @@
         }
       });
 
+      window.addEventListener('online', () => {
+        flushSyncQueue();
+      });
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'hidden') persistAll(true);
+        else flushSyncQueue();
       });
       window.addEventListener('pagehide', () => persistAll(true));
       window.addEventListener('beforeunload', () => persistAll(false));
 
       ensureShiftData(state.date, state.shift);
       renderAll();
+      flushSyncQueue();
     })();
   </script>
 </body>
