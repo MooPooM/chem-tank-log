@@ -84,6 +84,33 @@
       font-weight: 600;
     }
 
+    .date-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .date-nav-btn {
+      width: 30px;
+      height: 34px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      background: rgba(255, 255, 255, 0.14);
+      color: #fff;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      touch-action: manipulation;
+      line-height: 1;
+    }
+
+    .date-picker-wrap {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+    }
+
     .date-btn {
       background: rgba(255, 255, 255, 0.14);
       border: 1px solid rgba(255, 255, 255, 0.28);
@@ -95,7 +122,20 @@
       white-space: nowrap;
       cursor: pointer;
       touch-action: manipulation;
-      flex-shrink: 0;
+      pointer-events: none;
+    }
+
+    .date-overlay-input {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      opacity: 0;
+      cursor: pointer;
+      border: 0;
+      margin: 0;
+      padding: 0;
+      -webkit-appearance: none;
     }
 
     .shift-switch {
@@ -126,12 +166,12 @@
 
     .tabs {
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
+      grid-template-columns: repeat(5, 1fr);
       background: var(--card);
       border: 1px solid var(--line);
       border-radius: 12px;
       padding: 4px;
-      gap: 4px;
+      gap: 3px;
     }
 
     .tab-btn {
@@ -139,12 +179,14 @@
       background: transparent;
       color: var(--muted);
       font-weight: 700;
-      font-size: 12.5px;
-      padding: 8px 4px;
+      font-size: 11px;
+      padding: 8px 2px;
       border-radius: 9px;
       cursor: pointer;
       touch-action: manipulation;
       white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     .tab-btn.active { background: #e8eefc; color: var(--navy); }
@@ -464,8 +506,14 @@
           <div class="hero-sub">PAC &amp; NaOCl (Pretreatment) • 2-Shift Monitoring</div>
           <div class="status-pill" id="saveStatusBadge">พร้อมบันทึก</div>
         </div>
-        <button type="button" class="date-btn" id="datePickerBtn">--</button>
-        <input type="date" id="dateInput" style="display:none;" />
+        <div class="date-group">
+          <button type="button" class="date-nav-btn" id="prevDayBtn" title="วันก่อนหน้า">‹</button>
+          <div class="date-picker-wrap">
+            <button type="button" class="date-btn" id="datePickerBtn">--</button>
+            <input type="date" class="date-overlay-input" id="dateInput" aria-label="เลือกวันที่" />
+          </div>
+          <button type="button" class="date-nav-btn" id="nextDayBtn" title="วันถัดไป">›</button>
+        </div>
       </div>
 
       <div class="shift-switch">
@@ -486,6 +534,7 @@
       <button type="button" class="tab-btn" data-tab="config">Tank &amp; Plan</button>
       <button type="button" class="tab-btn" data-tab="trend">Trend</button>
       <button type="button" class="tab-btn" data-tab="summary">Summary</button>
+      <button type="button" class="tab-btn" data-tab="sync">Sync</button>
     </nav>
 
     <!-- Tab 1: Daily Log -->
@@ -511,7 +560,38 @@
         </div>
         <div class="hint">หลังเกิด Unloading ระบบจะตั้งฐาน Plan ของรอบถัดไปจากค่า Actual ล่าสุดให้อัตโนมัติ</div>
       </div>
+    </section>
 
+    <!-- Tab 3: Trend -->
+    <section class="panel" id="panel-trend">
+      <div class="card">
+        <h3>PAC Level Trend (L)</h3>
+        <canvas class="chart-box" id="pacTrendCanvas"></canvas>
+      </div>
+      <div class="card">
+        <h3>NaOCl Level Trend (L)</h3>
+        <canvas class="chart-box" id="naoTrendCanvas"></canvas>
+      </div>
+    </section>
+
+    <!-- Tab 4: Summary (2 Separate Cards) -->
+    <section class="panel" id="panel-summary">
+      <div class="summary-grid">
+        <div class="card">
+          <h3>PAC Summary</h3>
+          <canvas class="chart-box" id="pacSummaryCanvas"></canvas>
+          <div id="pacSummaryText" class="hint"></div>
+        </div>
+        <div class="card">
+          <h3>NaOCl Summary</h3>
+          <canvas class="chart-box" id="naoSummaryCanvas"></canvas>
+          <div id="naoSummaryText" class="hint"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab 5: Sync & Backup -->
+    <section class="panel" id="panel-sync">
       <div class="card">
         <h3>Google Sheets Sync</h3>
         <div class="full-field">
@@ -545,34 +625,6 @@
           <button type="button" class="btn btn-soft" id="importJsonBtn">Import JSON</button>
         </div>
         <input type="file" id="importJsonFile" accept="application/json" style="display:none;" />
-      </div>
-    </section>
-
-    <!-- Tab 3: Trend -->
-    <section class="panel" id="panel-trend">
-      <div class="card">
-        <h3>PAC Level Trend (L)</h3>
-        <canvas class="chart-box" id="pacTrendCanvas"></canvas>
-      </div>
-      <div class="card">
-        <h3>NaOCl Level Trend (L)</h3>
-        <canvas class="chart-box" id="naoTrendCanvas"></canvas>
-      </div>
-    </section>
-
-    <!-- Tab 4: Summary (2 Separate Cards) -->
-    <section class="panel" id="panel-summary">
-      <div class="summary-grid">
-        <div class="card">
-          <h3>PAC Summary</h3>
-          <canvas class="chart-box" id="pacSummaryCanvas"></canvas>
-          <div id="pacSummaryText" class="hint"></div>
-        </div>
-        <div class="card">
-          <h3>NaOCl Summary</h3>
-          <canvas class="chart-box" id="naoSummaryCanvas"></canvas>
-          <div id="naoSummaryText" class="hint"></div>
-        </div>
       </div>
     </section>
   </div>
@@ -947,12 +999,12 @@
         }
       }
 
-      async function pullShiftFromSheets() {
+      async function pullShiftFromSheets(silent) {
         const cfg = getSyncConfig();
         const shiftParam = state.shift === 'night' ? 'NIGHT' : 'MORNING';
         const st = document.getElementById('syncStatusText');
         if (st) st.textContent = 'สถานะซิงก์: กำลังดึงข้อมูลจากชีต...';
-        showToast('กำลังดึงข้อมูลจากชีต...');
+        if (!silent) showToast('กำลังดึงข้อมูลจากชีต...');
 
         try {
           const url = `${cfg.url}?token=${encodeURIComponent(cfg.token)}&date=${encodeURIComponent(state.date)}&shift=${encodeURIComponent(shiftParam)}`;
@@ -970,15 +1022,34 @@
             persistAll(false, 'ดึงจากชีตแล้ว ✓');
             renderAll();
             if (st) st.textContent = 'สถานะซิงก์: ดึงข้อมูลจากชีตสำเร็จ';
-            showToast('ดึงข้อมูลจากชีตเรียบร้อย');
+            if (!silent) showToast('ดึงข้อมูลจากชีตเรียบร้อย');
           } else {
             if (st) st.textContent = 'สถานะซิงก์: ไม่พบข้อมูลกะนี้ในชีต';
-            showToast('ไม่พบข้อมูลกะนี้ในชีต');
+            if (!silent) showToast('ไม่พบข้อมูลกะนี้ในชีต');
           }
         } catch (_) {
           if (st) st.textContent = 'สถานะซิงก์: ดึงข้อมูลไม่สำเร็จ';
-          showToast('เชื่อมต่อชีตไม่สำเร็จ');
+          if (!silent) showToast('เชื่อมต่อชีตไม่สำเร็จ');
         }
+      }
+
+      function onDateOrShiftChanged() {
+        persistAll(false);
+        renderAll();
+        const entry = ensureShiftData(state.date, state.shift);
+        const hasLocal = [...entry.pac, ...entry.nao].some(v => v !== '');
+        if (!hasLocal) pullShiftFromSheets(true);
+      }
+
+      function shiftDateBy(days) {
+        const safeIso = /^\d{4}-\d{2}-\d{2}$/.test(state.date || '') ? state.date : todayISO();
+        const [y, m, d] = safeIso.split('-').map(Number);
+        const dt = new Date(y, m - 1, d + days);
+        const yy = dt.getFullYear();
+        const mm = String(dt.getMonth() + 1).padStart(2, '0');
+        const dd = String(dt.getDate()).padStart(2, '0');
+        state.date = `${yy}-${mm}-${dd}`;
+        onDateOrShiftChanged();
       }
 
       function renderDailyTables() {
@@ -1678,32 +1749,27 @@
       });
 
       on('saveSyncConfigBtn', 'click', saveSyncConfig);
-      on('pullFromSheetBtn', 'click', pullShiftFromSheets);
+      on('pullFromSheetBtn', 'click', () => pullShiftFromSheets(false));
       on('modalPullSheetBtn', 'click', async () => {
-        await pullShiftFromSheets();
+        await pullShiftFromSheets(false);
         const dm = document.getElementById('dataModal');
         if (dm) dm.classList.remove('open');
       });
 
-      on('datePickerBtn', 'click', () => {
-        const inp = document.getElementById('dateInput');
-        if (!inp) return;
-        if (inp.showPicker) inp.showPicker(); else inp.click();
-      });
+      on('prevDayBtn', 'click', () => shiftDateBy(-1));
+      on('nextDayBtn', 'click', () => shiftDateBy(1));
 
       on('dateInput', 'change', e => {
         if (e.target.value) {
           state.date = e.target.value;
-          persistAll(false);
-          renderAll();
+          onDateOrShiftChanged();
         }
       });
 
       document.querySelectorAll('.shift-btn').forEach(btn => {
         btn.addEventListener('click', () => {
           state.shift = btn.dataset.shift;
-          persistAll(false);
-          renderAll();
+          onDateOrShiftChanged();
         });
       });
 
