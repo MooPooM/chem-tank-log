@@ -446,9 +446,11 @@
     details.fold-card[open] > summary { margin-bottom: 10px; }
     .fold-body { display: flex; flex-direction: column; gap: 10px; }
 
-    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-    .form-grid label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; color: var(--muted); }
+    .form-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+    .form-grid label { min-width: 0; display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; color: var(--muted); }
     .form-grid input, .form-grid select {
+      width: 100%;
+      min-width: 0;
       height: 40px;
       border: 1px solid #cbd5e1;
       border-radius: 10px;
@@ -643,6 +645,7 @@
           </label>
         </div>
         <div class="hint">หลังเกิด Unloading ระบบจะตั้งฐาน Plan ของรอบถัดไปจากค่า Actual ล่าสุดให้อัตโนมัติ</div>
+        <button type="button" class="btn btn-primary" id="savePlanRatesBtn">บันทึกอัตราตามแผน</button>
       </div>
     </section>
 
@@ -726,7 +729,7 @@
               <input type="text" id="sheetByInput" />
             </label>
           </div>
-          <button type="button" class="btn btn-primary" id="saveSyncConfigBtn">บันทึกการตั้งค่า</button>
+          <button type="button" class="btn btn-primary" id="saveSyncConfigBtn">บันทึกการเชื่อมต่อชีต</button>
         </div>
       </details>
     </section>
@@ -1009,7 +1012,7 @@
         state.sync = cfg;
         try { localStorage.setItem(SYNC_CONFIG_KEY, JSON.stringify(cfg)); } catch (_) {}
         updateSyncStatusUI();
-        showToast('บันทึกการตั้งค่า Google Sheets แล้ว');
+        showToast('บันทึกการเชื่อมต่อชีตแล้ว');
       }
 
       function ensureShiftData(dateKey, shiftKey) {
@@ -1637,7 +1640,6 @@
           ctx.fillText(String(Math.round(maxV)), padL - 6, padT + 4);
           ctx.fillText(String(Math.round(minV)), padL - 6, padT + plotH);
 
-          // แกน X แสดง DD/MM/YY เอียง -45 องศา
           const step = Math.max(1, Math.ceil(labels.length / 8));
           labels.forEach((t, i) => {
             if (i % step === 0 || i === labels.length - 1) {
@@ -2226,6 +2228,18 @@
         persistAll(false);
         scheduleAutoSync();
         renderAll();
+      });
+
+      on('savePlanRatesBtn', 'click', async () => {
+        const entry = ensureShiftData(state.date, state.shift);
+        const pacEl = document.getElementById('pacRateInput');
+        const naoEl = document.getElementById('naoRateInput');
+        entry.rates.pac = Math.max(0, Number(pacEl && pacEl.value) || 0);
+        entry.rates.nao = Math.max(0, Number(naoEl && naoEl.value) || 0);
+        clearTimeout(autoSyncTimer);
+        persistAll(true);
+        renderAll();
+        await syncShiftToSheets(false);
       });
 
       on('clearShiftBtn', 'click', () => {
