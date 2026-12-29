@@ -739,10 +739,10 @@
       <div class="form-grid">
         <label>ช่วงกราฟในรายงาน
           <select id="reportChartRange">
-            <option value="shift" selected>เฉพาะในกะ (Default)</option>
+            <option value="shift">เฉพาะในกะ</option>
             <option value="1d">ย้อนหลัง 1 วัน</option>
             <option value="7d">ย้อนหลัง 7 วัน</option>
-            <option value="30d">ย้อนหลัง 30 วัน</option>
+            <option value="30d" selected>ย้อนหลัง 30 วัน (Default)</option>
             <option value="90d">ย้อนหลัง 90 วัน</option>
           </select>
         </label>
@@ -830,7 +830,7 @@
       const DEFAULT_RATES = { pac: 50, nao: 24 };
 
       function normalizeRange(r) {
-        return Object.prototype.hasOwnProperty.call(RANGE_LABELS, r) ? r : 'shift';
+        return Object.prototype.hasOwnProperty.call(RANGE_LABELS, r) ? r : '30d';
       }
 
       function todayISO() {
@@ -2092,10 +2092,10 @@
         const qRow = document.getElementById('qualityRow');
         const modal = document.getElementById('shareModal');
 
-        state.prefs.reportRange = 'shift';
+        state.prefs.reportRange = '30d';
         savePrefs();
 
-        if (rangeEl) rangeEl.value = 'shift';
+        if (rangeEl) rangeEl.value = '30d';
         if (scaleEl) scaleEl.value = String(state.prefs.scale);
         if (fmtEl) fmtEl.value = state.prefs.format;
         if (qEl) qEl.value = String(state.prefs.quality);
