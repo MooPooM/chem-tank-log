@@ -621,11 +621,32 @@
       gap: 10px;
     }
 
-    .preview-img {
-      width: 100%;
+    .preview-box {
       border: 1px solid var(--line);
       border-radius: 12px;
       background: #f8fafc;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .preview-status {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    .preview-img {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: #fff;
+      display: none;
+    }
+
+    .preview-img.ready {
+      display: block;
     }
 
     .data-item {
@@ -858,9 +879,9 @@
           <select id="exportScale">
             <option value="1">1× (1200×1650 px)</option>
             <option value="2">2× (2400×3300 px)</option>
-            <option value="3">3× (3600×4950 px)</option>
+            <option value="3" selected>3× (3600×4950 px)</option>
             <option value="4">4× (4800×6600 px)</option>
-            <option value="5" selected>5× (6000×8250 px)</option>
+            <option value="5">5× (6000×8250 px)</option>
             <option value="6">6× (7200×9900 px)</option>
             <option value="8">8× (9600×13200 px)</option>
           </select>
@@ -880,14 +901,17 @@
         </label>
       </div>
 
-      <div class="hint">ระดับ 6×–8× ใช้หน่วยความจำสูง หากเครื่องค้างให้ใช้ 4×–5×</div>
+      <div class="hint">ระดับ 5×–8× ใช้หน่วยความจำสูง บน iPhone หากไม่ขึ้นให้ใช้ 2×–3× (ระบบจะลดสเกลให้อัตโนมัติหากเกินลิมิต)</div>
 
       <div class="action-row">
         <button type="button" class="btn btn-soft" id="downloadReportBtn">Download</button>
         <button type="button" class="btn btn-primary" id="nativeShareBtn">Share Report</button>
       </div>
 
-      <img id="reportPreviewImg" class="preview-img" alt="Report Preview" />
+      <div class="preview-box">
+        <div class="preview-status" id="reportPreviewStatus">Report Preview</div>
+        <img id="reportPreviewImg" class="preview-img" alt="Report Preview" />
+      </div>
     </div>
   </div>
 
@@ -1069,7 +1093,7 @@
 
         const prefsRaw = safeParse(localStorage.getItem(PREFS_KEY), {});
         const allowedScales = [1, 2, 3, 4, 5, 6, 8];
-        const scale = allowedScales.includes(Number(prefsRaw.scale)) ? Number(prefsRaw.scale) : 5;
+        const scale = allowedScales.includes(Number(prefsRaw.scale)) ? Number(prefsRaw.scale) : 3;
         const format = prefsRaw.format === 'jpeg' ? 'jpeg' : 'png';
         const quality = Math.min(100, Math.max(50, Number(prefsRaw.quality) || 92));
         const reportRange = normalizeRange(prefsRaw.reportRange);
@@ -1098,6 +1122,7 @@
 
       const state = loadInitialState();
       let currentReportBlob = null;
+      let currentReportUrl = null;
       let regenTimer = null;
       let autoSyncTimer = null;
 
@@ -2015,335 +2040,385 @@
         }
       }
 
-      function generateReportCanvas() {
+      function canvasToBlobAsync(canvas, mime, quality) {
+        return new Promise(resolve => {
+          try {
+            canvas.toBlob(blob => resolve(blob || null), mime, quality);
+          } catch (_) {
+            resolve(null);
+          }
+        });
+      }
+
+      async function generateReportCanvas() {
         const entry = ensureShiftData(state.date, state.shift);
         const times = (SHIFTS[state.shift] || SHIFTS.morning).times;
         const pacVals = getEffectiveChemValues(state.date, state.shift, 'pac').vals;
         const naoVals = getEffectiveChemValues(state.date, state.shift, 'nao').vals;
         const reportRange = normalizeRange(state.prefs.reportRange);
-        const scale = state.prefs.scale;
+        const requestedScale = Number(state.prefs.scale) || 3;
         const baseW = 1200;
         const noteLines = (entry.note || '').trim() ? (entry.note || '').trim().split(/\r?\n/) : ['—'];
         const noteBoxH = Math.max(120, 74 + Math.min(6, noteLines.length) * 28);
         const baseH = 2130 + noteBoxH + 28;
 
-        const canvas = document.createElement('canvas');
-        canvas.width = baseW * scale;
-        canvas.height = baseH * scale;
-        const ctx = canvas.getContext('2d');
-        ctx.scale(scale, scale);
-        ctx.imageSmoothingEnabled = true;
-        ctx.imageSmoothingQuality = 'high';
+        const mime = state.prefs.format === 'jpeg' ? 'image/jpeg' : 'image/png';
+        const q = state.prefs.format === 'jpeg' ? state.prefs.quality / 100 : undefined;
 
-        ctx.fillStyle = '#f8fafc';
-        ctx.fillRect(0, 0, baseW, baseH);
+        const scalesToTry = [requestedScale, 4, 3, 2, 1].filter((v, i, arr) => v <= requestedScale && arr.indexOf(v) === i);
 
-        ctx.fillStyle = '#0f296b';
-        ctx.fillRect(0, 0, baseW, 180);
-        ctx.fillStyle = '#ffffff';
-        ctx.font = 'bold 38px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText('CHEMICAL TANK SHIFT REPORT', baseW / 2, 72);
-        ctx.fillStyle = '#fde68a';
-        ctx.font = 'bold 26px sans-serif';
-        ctx.fillText(`${formatReportDate(state.date)} • ${SHIFTS[state.shift].label} (${SHIFTS[state.shift].window})`, baseW / 2, 122);
-        ctx.fillStyle = '#cbd5e1';
-        ctx.font = '20px sans-serif';
-        ctx.fillText(`PAC & NaOCl (Pretreatment) • Trend: ${RANGE_LABELS[reportRange]}`, baseW / 2, 156);
+        for (const scale of scalesToTry) {
+          const canvas = document.createElement('canvas');
+          canvas.width = baseW * scale;
+          canvas.height = baseH * scale;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) continue;
 
-        let y = 225;
-        const blocks = [
-          { key: 'pac', vals: pacVals, title: 'PAC', rate: entry.rates.pac, color: '#22c55e', bg: '#f0fdf4' },
-          { key: 'nao', vals: naoVals, title: 'NaOCl (Pretreatment)', rate: entry.rates.nao, color: '#0ea5e9', bg: '#f0f9ff' }
-        ];
+          ctx.scale(scale, scale);
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
 
-        blocks.forEach(b => {
-          const calc = computeChem(b.vals, b.rate);
+          ctx.fillStyle = '#f8fafc';
+          ctx.fillRect(0, 0, baseW, baseH);
+
+          ctx.fillStyle = '#0f296b';
+          ctx.fillRect(0, 0, baseW, 180);
           ctx.fillStyle = '#ffffff';
-          ctx.fillRect(60, y, baseW - 120, 440);
-          ctx.fillStyle = b.color;
-          ctx.fillRect(60, y, baseW - 120, 56);
-          ctx.fillStyle = '#ffffff';
-          ctx.font = 'bold 24px sans-serif';
-          ctx.textAlign = 'left';
-          ctx.fillText(`${b.title}  (${b.rate} L / 4 hr)`, 84, y + 36);
+          ctx.font = 'bold 38px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('CHEMICAL TANK SHIFT REPORT', baseW / 2, 72);
+          ctx.fillStyle = '#fde68a';
+          ctx.font = 'bold 26px sans-serif';
+          ctx.fillText(`${formatReportDate(state.date)} • ${SHIFTS[state.shift].label} (${SHIFTS[state.shift].window})`, baseW / 2, 122);
+          ctx.fillStyle = '#cbd5e1';
+          ctx.font = '20px sans-serif';
+          ctx.fillText(`PAC & NaOCl (Pretreatment) • Trend: ${RANGE_LABELS[reportRange]}`, baseW / 2, 156);
 
-          const cols = [84, 340, 600, 880];
-          ctx.fillStyle = '#0f172a';
-          ctx.font = 'bold 21px sans-serif';
-          ['Time', 'Plan (L)', 'Actual (L)', 'Consumption (L)'].forEach((h, i) => ctx.fillText(h, cols[i], y + 96));
+          let y = 225;
+          const blocks = [
+            { key: 'pac', vals: pacVals, title: 'PAC', rate: entry.rates.pac, color: '#22c55e', bg: '#f0fdf4' },
+            { key: 'nao', vals: naoVals, title: 'NaOCl (Pretreatment)', rate: entry.rates.nao, color: '#0ea5e9', bg: '#f0f9ff' }
+          ];
 
-          times.forEach((t, i) => {
-            const ry = y + 148 + i * 58;
-            ctx.fillStyle = i % 2 === 0 ? b.bg : '#ffffff';
-            ctx.fillRect(72, ry - 34, baseW - 144, 48);
+          blocks.forEach(b => {
+            const calc = computeChem(b.vals, b.rate);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(60, y, baseW - 120, 440);
+            ctx.fillStyle = b.color;
+            ctx.fillRect(60, y, baseW - 120, 56);
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 24px sans-serif';
+            ctx.textAlign = 'left';
+            ctx.fillText(`${b.title}  (${b.rate} L / 4 hr)`, 84, y + 36);
+
+            const cols = [84, 340, 600, 880];
             ctx.fillStyle = '#0f172a';
-            ctx.font = '22px sans-serif';
-            ctx.fillText(t, cols[0], ry);
-            ctx.fillText(calc.plans[i] === null ? '—' : String(calc.plans[i]), cols[1], ry);
-            ctx.fillText(isEmptyVal(b.vals[i]) ? '—' : String(b.vals[i]), cols[2], ry);
-            const cText = calc.isUnload[i] ? 'Unloading' : (typeof calc.cons[i] === 'number' ? String(calc.cons[i]) : '—');
-            const isOverSlot = typeof calc.cons[i] === 'number' && calc.cons[i] > b.rate;
-            ctx.fillStyle = calc.isUnload[i] ? '#b45309' : (isOverSlot ? '#dc2626' : '#047857');
-            ctx.fillText(cText, cols[3], ry);
+            ctx.font = 'bold 21px sans-serif';
+            ['Time', 'Plan (L)', 'Actual (L)', 'Consumption (L)'].forEach((h, i) => ctx.fillText(h, cols[i], y + 96));
+
+            times.forEach((t, i) => {
+              const ry = y + 148 + i * 58;
+              ctx.fillStyle = i % 2 === 0 ? b.bg : '#ffffff';
+              ctx.fillRect(72, ry - 34, baseW - 144, 48);
+              ctx.fillStyle = '#0f172a';
+              ctx.font = '22px sans-serif';
+              ctx.fillText(t, cols[0], ry);
+              ctx.fillText(calc.plans[i] === null ? '—' : String(calc.plans[i]), cols[1], ry);
+              ctx.fillText(isEmptyVal(b.vals[i]) ? '—' : String(b.vals[i]), cols[2], ry);
+              const cText = calc.isUnload[i] ? 'Unloading' : (typeof calc.cons[i] === 'number' ? String(calc.cons[i]) : '—');
+              const isOverSlot = typeof calc.cons[i] === 'number' && calc.cons[i] > b.rate;
+              ctx.fillStyle = calc.isUnload[i] ? '#b45309' : (isOverSlot ? '#dc2626' : '#047857');
+              ctx.fillText(cText, cols[3], ry);
+            });
+
+            ctx.fillStyle = '#334155';
+            ctx.font = 'bold 20px sans-serif';
+            ctx.fillText(`Total Actual: ${calc.totalCons} L  |  Plan: ${calc.totalPlan} L`, 84, y + 416);
+            y += 480;
           });
 
-          ctx.fillStyle = '#334155';
-          ctx.font = 'bold 20px sans-serif';
-          ctx.fillText(`Total Actual: ${calc.totalCons} L  |  Plan: ${calc.totalPlan} L`, 84, y + 416);
-          y += 480;
-        });
+          function drawMiniTrendCard(x, yTop, w, h, title, series, strokeColor, fillColor) {
+            ctx.save();
+            ctx.fillStyle = '#ffffff';
+            ctx.strokeStyle = '#dbe3ee';
+            ctx.lineWidth = 2;
+            ctx.fillRect(x, yTop, w, h);
+            ctx.strokeRect(x, yTop, w, h);
 
-        function drawMiniTrendCard(x, yTop, w, h, title, series, strokeColor, fillColor) {
-          ctx.save();
-          ctx.fillStyle = '#ffffff';
-          ctx.strokeStyle = '#dbe3ee';
-          ctx.lineWidth = 2;
-          ctx.fillRect(x, yTop, w, h);
-          ctx.strokeRect(x, yTop, w, h);
+            ctx.fillStyle = '#0f172a';
+            ctx.font = 'bold 22px sans-serif';
+            ctx.textAlign = 'left';
+            ctx.fillText(title, x + 22, yTop + 36);
 
-          ctx.fillStyle = '#0f172a';
-          ctx.font = 'bold 22px sans-serif';
-          ctx.textAlign = 'left';
-          ctx.fillText(title, x + 22, yTop + 36);
+            const labels = series.labels || [];
+            const dayOffsets = series.dayOffsets || [];
+            const spanDays = Math.max(1, series.spanDays || labels.length || 1);
+            const nums = series.nums || [];
+            const planSeries = series.planSeries || [];
+            const validPts = [...nums, ...planSeries].filter(v => typeof v === 'number' && !Number.isNaN(v));
+            const minV = validPts.length ? Math.min(...validPts) : 0;
+            const maxV = validPts.length ? Math.max(...validPts) : 100;
+            const span = Math.max(1, maxV - minV);
+            const midV = minV + span / 2;
 
-          const labels = series.labels || [];
-          const dayOffsets = series.dayOffsets || [];
-          const spanDays = Math.max(1, series.spanDays || labels.length || 1);
-          const nums = series.nums || [];
-          const planSeries = series.planSeries || [];
-          const validPts = [...nums, ...planSeries].filter(v => typeof v === 'number' && !Number.isNaN(v));
-          const minV = validPts.length ? Math.min(...validPts) : 0;
-          const maxV = validPts.length ? Math.max(...validPts) : 100;
-          const span = Math.max(1, maxV - minV);
-          const midV = minV + span / 2;
+            const padL = 74, padR = 30, padT = 62, padB = 102;
+            const plotX = x + padL;
+            const plotY = yTop + padT;
+            const plotW = w - padL - padR;
+            const plotH = h - padT - padB;
 
-          const padL = 74, padR = 30, padT = 62, padB = 102;
-          const plotX = x + padL;
-          const plotY = yTop + padT;
-          const plotW = w - padL - padR;
-          const plotH = h - padT - padB;
+            const xAt = i => {
+              if (series.mode === 'shift') {
+                return plotX + (labels.length > 1 ? (i / (labels.length - 1)) * plotW : plotW / 2);
+              }
+              const off = typeof dayOffsets[i] === 'number' ? dayOffsets[i] : i;
+              return plotX + (spanDays > 1 ? (off / (spanDays - 1)) * plotW : plotW / 2);
+            };
+            const yAt = v => plotY + (1 - (v - minV) / span) * plotH;
 
-          const xAt = i => {
+            ctx.strokeStyle = '#e2e8f0';
+            ctx.lineWidth = 1.5;
+            ctx.fillStyle = '#64748b';
+            ctx.font = '16px sans-serif';
+            ctx.textAlign = 'right';
+            [
+              { val: maxV, yy: plotY },
+              { val: midV, yy: plotY + plotH / 2 },
+              { val: minV, yy: plotY + plotH }
+            ].forEach(g => {
+              ctx.beginPath();
+              ctx.moveTo(plotX, g.yy);
+              ctx.lineTo(plotX + plotW, g.yy);
+              ctx.stroke();
+              ctx.fillText(String(Math.round(g.val)), plotX - 10, g.yy + 5);
+            });
+
             if (series.mode === 'shift') {
-              return plotX + (labels.length > 1 ? (i / (labels.length - 1)) * plotW : plotW / 2);
-            }
-            const off = typeof dayOffsets[i] === 'number' ? dayOffsets[i] : i;
-            return plotX + (spanDays > 1 ? (off / (spanDays - 1)) * plotW : plotW / 2);
-          };
-          const yAt = v => plotY + (1 - (v - minV) / span) * plotH;
-
-          ctx.strokeStyle = '#e2e8f0';
-          ctx.lineWidth = 1.5;
-          ctx.fillStyle = '#64748b';
-          ctx.font = '16px sans-serif';
-          ctx.textAlign = 'right';
-          [
-            { val: maxV, yy: plotY },
-            { val: midV, yy: plotY + plotH / 2 },
-            { val: minV, yy: plotY + plotH }
-          ].forEach(g => {
-            ctx.beginPath();
-            ctx.moveTo(plotX, g.yy);
-            ctx.lineTo(plotX + plotW, g.yy);
-            ctx.stroke();
-            ctx.fillText(String(Math.round(g.val)), plotX - 10, g.yy + 5);
-          });
-
-          if (series.mode === 'shift') {
-            const step = Math.max(1, Math.ceil(labels.length / 4));
-            labels.forEach((t, i) => {
-              if (i % step === 0 || i === labels.length - 1) {
-                const lx = xAt(i);
+              const step = Math.max(1, Math.ceil(labels.length / 4));
+              labels.forEach((t, i) => {
+                if (i % step === 0 || i === labels.length - 1) {
+                  const lx = xAt(i);
+                  const ly = plotY + plotH + 16;
+                  ctx.save();
+                  ctx.translate(lx, ly);
+                  ctx.rotate(-Math.PI / 4);
+                  ctx.textAlign = 'right';
+                  ctx.textBaseline = 'middle';
+                  ctx.fillStyle = '#334155';
+                  ctx.font = '14px sans-serif';
+                  ctx.fillText(t, 0, 0);
+                  ctx.restore();
+                }
+              });
+            } else {
+              const ticks = buildCalendarTicks(series.startDate, spanDays, plotX, plotW, 64);
+              ticks.forEach(tk => {
                 const ly = plotY + plotH + 16;
                 ctx.save();
-                ctx.translate(lx, ly);
+                ctx.translate(tk.x, ly);
                 ctx.rotate(-Math.PI / 4);
                 ctx.textAlign = 'right';
                 ctx.textBaseline = 'middle';
                 ctx.fillStyle = '#334155';
                 ctx.font = '14px sans-serif';
-                ctx.fillText(t, 0, 0);
+                ctx.fillText(tk.label, 0, 0);
                 ctx.restore();
-              }
+              });
+            }
+
+            const actualPts = [];
+            nums.forEach((v, i) => {
+              if (typeof v === 'number') actualPts.push({ x: xAt(i), y: yAt(v), i, v });
             });
-          } else {
-            const ticks = buildCalendarTicks(series.startDate, spanDays, plotX, plotW, 64);
-            ticks.forEach(tk => {
-              const ly = plotY + plotH + 16;
-              ctx.save();
-              ctx.translate(tk.x, ly);
-              ctx.rotate(-Math.PI / 4);
-              ctx.textAlign = 'right';
-              ctx.textBaseline = 'middle';
-              ctx.fillStyle = '#334155';
-              ctx.font = '14px sans-serif';
-              ctx.fillText(tk.label, 0, 0);
-              ctx.restore();
-            });
-          }
 
-          const actualPts = [];
-          nums.forEach((v, i) => {
-            if (typeof v === 'number') actualPts.push({ x: xAt(i), y: yAt(v), i, v });
-          });
+            if (actualPts.length >= 2) {
+              ctx.beginPath();
+              ctx.moveTo(actualPts[0].x, plotY + plotH);
+              actualPts.forEach(p => ctx.lineTo(p.x, p.y));
+              ctx.lineTo(actualPts[actualPts.length - 1].x, plotY + plotH);
+              ctx.closePath();
+              ctx.fillStyle = fillColor;
+              ctx.globalAlpha = 0.72;
+              ctx.fill();
+              ctx.globalAlpha = 1;
+            }
 
-          if (actualPts.length >= 2) {
+            ctx.save();
+            ctx.setLineDash([8, 6]);
+            ctx.strokeStyle = '#94a3b8';
+            ctx.lineWidth = 3;
             ctx.beginPath();
-            ctx.moveTo(actualPts[0].x, plotY + plotH);
-            actualPts.forEach(p => ctx.lineTo(p.x, p.y));
-            ctx.lineTo(actualPts[actualPts.length - 1].x, plotY + plotH);
-            ctx.closePath();
-            ctx.fillStyle = fillColor;
-            ctx.globalAlpha = 0.72;
-            ctx.fill();
-            ctx.globalAlpha = 1;
-          }
-
-          ctx.save();
-          ctx.setLineDash([8, 6]);
-          ctx.strokeStyle = '#94a3b8';
-          ctx.lineWidth = 3;
-          ctx.beginPath();
-          let planStarted = false;
-          planSeries.forEach((v, i) => {
-            if (typeof v !== 'number') return;
-            const px = xAt(i), py = yAt(v);
-            if (!planStarted) { ctx.moveTo(px, py); planStarted = true; } else ctx.lineTo(px, py);
-          });
-          ctx.stroke();
-          ctx.restore();
-
-          if (actualPts.length > 0) {
-            ctx.strokeStyle = strokeColor;
-            ctx.lineWidth = 4;
-            ctx.lineJoin = 'round';
-            ctx.lineCap = 'round';
-            ctx.beginPath();
-            actualPts.forEach((p, idx) => {
-              if (idx === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+            let planStarted = false;
+            planSeries.forEach((v, i) => {
+              if (typeof v !== 'number') return;
+              const px = xAt(i), py = yAt(v);
+              if (!planStarted) { ctx.moveTo(px, py); planStarted = true; } else ctx.lineTo(px, py);
             });
             ctx.stroke();
+            ctx.restore();
+
+            if (actualPts.length > 0) {
+              ctx.strokeStyle = strokeColor;
+              ctx.lineWidth = 4;
+              ctx.lineJoin = 'round';
+              ctx.lineCap = 'round';
+              ctx.beginPath();
+              actualPts.forEach((p, idx) => {
+                if (idx === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+              });
+              ctx.stroke();
+            }
+            ctx.restore();
           }
-          ctx.restore();
-        }
 
-        const chartGap = 32;
-        const cardW = (baseW - 120 - chartGap) / 2;
+          const chartGap = 32;
+          const cardW = (baseW - 120 - chartGap) / 2;
 
-        function drawMiniSummaryCard(x, yTop, w, h, title, calc, actualColor, planColor) {
-          const isOver = calc.totalCons > calc.totalPlan;
-          const diff = calc.totalCons - calc.totalPlan;
-          const diffText = `${diff >= 0 ? '+' : ''}${diff} L`;
+          function drawMiniSummaryCard(x, yTop, w, h, title, calc, actualColor, planColor) {
+            const isOver = calc.totalCons > calc.totalPlan;
+            const diff = calc.totalCons - calc.totalPlan;
+            const diffText = `${diff >= 0 ? '+' : ''}${diff} L`;
 
-          ctx.save();
+            ctx.save();
+            ctx.fillStyle = '#ffffff';
+            ctx.strokeStyle = '#dbe3ee';
+            ctx.lineWidth = 2;
+            ctx.fillRect(x, yTop, w, h);
+            ctx.strokeRect(x, yTop, w, h);
+
+            ctx.fillStyle = '#0f296b';
+            ctx.font = 'bold 22px sans-serif';
+            ctx.textAlign = 'left';
+            ctx.fillText(title, x + 22, yTop + 36);
+
+            const items = [
+              { label: 'Actual', val: calc.totalCons, color: isOver ? '#dc2626' : actualColor },
+              { label: 'Plan', val: calc.totalPlan, color: planColor }
+            ];
+            const maxV = Math.max(10, ...items.map(it => it.val));
+            const plotTop = yTop + 76;
+            const plotBottom = yTop + 236;
+            const plotHeight = plotBottom - plotTop;
+
+            ctx.strokeStyle = '#e2e8f0';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(x + 48, plotBottom);
+            ctx.lineTo(x + w - 48, plotBottom);
+            ctx.stroke();
+
+            const slotW = (w - 96) / 2;
+            const barWidth = Math.min(126, slotW - 44);
+            items.forEach((it, i) => {
+              const cx = x + 48 + slotW * i + slotW / 2;
+              const bh = (it.val / maxV) * plotHeight;
+              const bx = cx - barWidth / 2;
+              const by = plotBottom - bh;
+
+              ctx.fillStyle = it.color;
+              ctx.fillRect(bx, by, barWidth, bh);
+
+              ctx.fillStyle = (i === 0 && isOver) ? '#dc2626' : '#0f172a';
+              ctx.font = 'bold 20px sans-serif';
+              ctx.textAlign = 'center';
+              ctx.fillText(String(it.val), cx, by - 10);
+
+              ctx.fillStyle = '#334155';
+              ctx.font = '18px sans-serif';
+              ctx.fillText(it.label, cx, plotBottom + 28);
+            });
+
+            ctx.font = 'bold 17px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillStyle = isOver ? '#dc2626' : '#334155';
+            ctx.fillText(
+              `Actual: ${calc.totalCons} L  |  Plan: ${calc.totalPlan} L  |  Diff: ${diffText}`,
+              x + w / 2,
+              yTop + h - 22
+            );
+            ctx.restore();
+          }
+
+          const sumY = y + 8;
+          const sumH = 330;
+          const pacCalcSum = computeChem(pacVals, entry.rates.pac);
+          const naoCalcSum = computeChem(naoVals, entry.rates.nao);
+          drawMiniSummaryCard(60, sumY, cardW, sumH, 'PAC Summary (per Shift)', pacCalcSum, '#22c55e', '#94a3b8');
+          drawMiniSummaryCard(60 + cardW + chartGap, sumY, cardW, sumH, 'NaOCl Summary (per Shift)', naoCalcSum, '#0ea5e9', '#cbd5e1');
+
+          const chartY = sumY + sumH + 28;
+          const chartH = 465;
+          const trendSuffix = reportRange === 'shift' ? ' (per Shift)' : ` (${RANGE_LABELS[reportRange]})`;
+          drawMiniTrendCard(60, chartY, cardW, chartH, `PAC Level (L)${trendSuffix}`, buildTrendSeries('pac', reportRange), '#16a34a', '#dcfce7');
+          drawMiniTrendCard(60 + cardW + chartGap, chartY, cardW, chartH, `NaOCl Level (L)${trendSuffix}`, buildTrendSeries('nao', reportRange), '#0284c7', '#e0f2fe');
+
+          const noteY = chartY + chartH + 28;
           ctx.fillStyle = '#ffffff';
           ctx.strokeStyle = '#dbe3ee';
           ctx.lineWidth = 2;
-          ctx.fillRect(x, yTop, w, h);
-          ctx.strokeRect(x, yTop, w, h);
-
+          ctx.fillRect(60, noteY, baseW - 120, noteBoxH);
+          ctx.strokeRect(60, noteY, baseW - 120, noteBoxH);
           ctx.fillStyle = '#0f296b';
           ctx.font = 'bold 22px sans-serif';
           ctx.textAlign = 'left';
-          ctx.fillText(title, x + 22, yTop + 36);
-
-          const items = [
-            { label: 'Actual', val: calc.totalCons, color: isOver ? '#dc2626' : actualColor },
-            { label: 'Plan', val: calc.totalPlan, color: planColor }
-          ];
-          const maxV = Math.max(10, ...items.map(it => it.val));
-          const plotTop = yTop + 76;
-          const plotBottom = yTop + 236;
-          const plotHeight = plotBottom - plotTop;
-
-          ctx.strokeStyle = '#e2e8f0';
-          ctx.lineWidth = 1.5;
-          ctx.beginPath();
-          ctx.moveTo(x + 48, plotBottom);
-          ctx.lineTo(x + w - 48, plotBottom);
-          ctx.stroke();
-
-          const slotW = (w - 96) / 2;
-          const barWidth = Math.min(126, slotW - 44);
-          items.forEach((it, i) => {
-            const cx = x + 48 + slotW * i + slotW / 2;
-            const bh = (it.val / maxV) * plotHeight;
-            const bx = cx - barWidth / 2;
-            const by = plotBottom - bh;
-
-            ctx.fillStyle = it.color;
-            ctx.fillRect(bx, by, barWidth, bh);
-
-            ctx.fillStyle = (i === 0 && isOver) ? '#dc2626' : '#0f172a';
-            ctx.font = 'bold 20px sans-serif';
-            ctx.textAlign = 'center';
-            ctx.fillText(String(it.val), cx, by - 10);
-
-            ctx.fillStyle = '#334155';
-            ctx.font = '18px sans-serif';
-            ctx.fillText(it.label, cx, plotBottom + 28);
+          ctx.fillText('หมายเหตุ (Notes)', 84, noteY + 38);
+          ctx.fillStyle = '#334155';
+          ctx.font = '20px sans-serif';
+          noteLines.slice(0, 6).forEach((line, idx) => {
+            ctx.fillText(line.slice(0, 96), 84, noteY + 74 + idx * 28);
           });
 
-          ctx.font = 'bold 17px sans-serif';
+          ctx.fillStyle = '#64748b';
+          ctx.font = '18px sans-serif';
           ctx.textAlign = 'center';
-          ctx.fillStyle = isOver ? '#dc2626' : '#334155';
-          ctx.fillText(
-            `Actual: ${calc.totalCons} L  |  Plan: ${calc.totalPlan} L  |  Diff: ${diffText}`,
-            x + w / 2,
-            yTop + h - 22
-          );
-          ctx.restore();
+          ctx.fillText('Chemical Tank Level & Consumption Monitoring', baseW / 2, baseH - 42);
+
+          const blob = await canvasToBlobAsync(canvas, mime, q);
+          canvas.width = 0;
+          canvas.height = 0;
+
+          if (blob) {
+            if (scale !== requestedScale) {
+              showToast(`ปรับสเกลอัตโนมัติเป็น ${scale}× เพื่อให้แสดงพรีวิวได้`);
+            }
+            return { blob, scale };
+          }
         }
-
-        const sumY = y + 8;
-        const sumH = 330;
-        const pacCalcSum = computeChem(pacVals, entry.rates.pac);
-        const naoCalcSum = computeChem(naoVals, entry.rates.nao);
-        drawMiniSummaryCard(60, sumY, cardW, sumH, 'PAC Summary (per Shift)', pacCalcSum, '#22c55e', '#94a3b8');
-        drawMiniSummaryCard(60 + cardW + chartGap, sumY, cardW, sumH, 'NaOCl Summary (per Shift)', naoCalcSum, '#0ea5e9', '#cbd5e1');
-
-        const chartY = sumY + sumH + 28;
-        const chartH = 465;
-        const trendSuffix = reportRange === 'shift' ? ' (per Shift)' : ` (${RANGE_LABELS[reportRange]})`;
-        drawMiniTrendCard(60, chartY, cardW, chartH, `PAC Trend (L)${trendSuffix}`, buildTrendSeries('pac', reportRange), '#16a34a', '#dcfce7');
-        drawMiniTrendCard(60 + cardW + chartGap, chartY, cardW, chartH, `NaOCl Trend (L)${trendSuffix}`, buildTrendSeries('nao', reportRange), '#0284c7', '#e0f2fe');
-
-        const noteY = chartY + chartH + 28;
-        ctx.fillStyle = '#ffffff';
-        ctx.strokeStyle = '#dbe3ee';
-        ctx.lineWidth = 2;
-        ctx.fillRect(60, noteY, baseW - 120, noteBoxH);
-        ctx.strokeRect(60, noteY, baseW - 120, noteBoxH);
-        ctx.fillStyle = '#0f296b';
-        ctx.font = 'bold 22px sans-serif';
-        ctx.textAlign = 'left';
-        ctx.fillText('หมายเหตุ (Notes)', 84, noteY + 38);
-        ctx.fillStyle = '#334155';
-        ctx.font = '20px sans-serif';
-        noteLines.slice(0, 6).forEach((line, idx) => {
-          ctx.fillText(line.slice(0, 96), 84, noteY + 74 + idx * 28);
-        });
-
-        ctx.fillStyle = '#64748b';
-        ctx.font = '18px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText('Chemical Tank Level & Consumption Monitoring', baseW / 2, baseH - 42);
-
-        return new Promise(resolve => {
-          const mime = state.prefs.format === 'jpeg' ? 'image/jpeg' : 'image/png';
-          const q = state.prefs.format === 'jpeg' ? state.prefs.quality / 100 : undefined;
-          canvas.toBlob(blob => resolve(blob), mime, q);
-        });
+        return null;
       }
 
       async function refreshReportPreview() {
+        const img = document.getElementById('reportPreviewImg');
+        const statusEl = document.getElementById('reportPreviewStatus');
+
+        if (img) {
+          img.classList.remove('ready');
+          img.removeAttribute('src');
+        }
+        if (statusEl) statusEl.textContent = 'กำลังสร้างรูปภาพพรีวิว...';
         showToast('กำลังสร้างรูปภาพ...');
-        const blob = await generateReportCanvas();
+
+        const res = await generateReportCanvas();
+        const blob = res ? res.blob : null;
         currentReportBlob = blob;
-        if (blob) {
-          const img = document.getElementById('reportPreviewImg');
-          if (img) img.src = URL.createObjectURL(blob);
+
+        if (currentReportUrl) {
+          URL.revokeObjectURL(currentReportUrl);
+          currentReportUrl = null;
+        }
+
+        if (blob && img) {
+          currentReportUrl = URL.createObjectURL(blob);
+          img.src = currentReportUrl;
+          img.classList.add('ready');
+          if (statusEl) {
+            statusEl.textContent = `Report Preview (${res.scale}× • ${(blob.size / 1024).toFixed(0)} KB)`;
+          }
+        } else {
+          if (statusEl) {
+            statusEl.textContent = 'สร้างพรีวิวไม่สำเร็จที่ความละเอียดนี้ — ลองเลือก 2× หรือ 3×';
+          }
+          showToast('สร้างพรีวิวไม่สำเร็จ ให้ลองลดความละเอียดเป็น 2×–3×');
         }
       }
 
@@ -2619,7 +2694,7 @@
       });
 
       on('exportScale', 'change', e => {
-        state.prefs.scale = Number(e.target.value) || 5;
+        state.prefs.scale = Number(e.target.value) || 3;
         savePrefs();
         scheduleRegenPreview(0);
       });
@@ -2633,7 +2708,8 @@
       });
 
       on('downloadReportBtn', 'click', async () => {
-        const blob = currentReportBlob || await generateReportCanvas();
+        const res = currentReportBlob ? { blob: currentReportBlob } : await generateReportCanvas();
+        const blob = res && res.blob;
         if (!blob) return;
         const ext = state.prefs.format === 'jpeg' ? 'jpg' : 'png';
         const a = document.createElement('a');
@@ -2643,7 +2719,8 @@
       });
 
       on('nativeShareBtn', 'click', async () => {
-        const blob = currentReportBlob || await generateReportCanvas();
+        const res = currentReportBlob ? { blob: currentReportBlob } : await generateReportCanvas();
+        const blob = res && res.blob;
         if (!blob) return;
         const ext = state.prefs.format === 'jpeg' ? 'jpg' : 'png';
         const mime = state.prefs.format === 'jpeg' ? 'image/jpeg' : 'image/png';
