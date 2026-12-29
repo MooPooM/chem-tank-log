@@ -1,3 +1,10 @@
+เปลี่ยนข้อความในแท็บ Sync เรียบร้อยแล้วครับ โดยคงฟีเจอร์ทั้งหมดจากโค้ดก่อนหน้าไว้ครบ (แกน X ระยะห่างวันเท่าๆ กัน, ป้ายเตือนย้อนหลัง/ล่วงหน้า, ปุ่ม กลับวันนี้, สถานะเครื่อง/Cloud)
+จุดที่แก้ใน HTML
+      <div class="card">
+        <h3>Google Sheets</h3>
+        <div class="hint">ระบบจะบันทึกข้อมูลในเครื่อง และใน Cloud อัตโนมัติหลังแก้ข้อมูล (ผ่าน Apps Script เข้า Google Sheets)</div>
+
+โค้ดทั้งหมด
 <!DOCTYPE html>
 <html lang="th">
 <head>
@@ -73,6 +80,41 @@
       display: flex;
       align-items: center;
       justify-content: flex-start;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .history-warn-wrap {
+      display: none;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .history-warn-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 9px;
+      border-radius: 999px;
+      background: rgba(245, 158, 11, 0.25);
+      border: 1px solid rgba(253, 230, 138, 0.65);
+      color: #fef3c7;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .go-today-btn {
+      border: 1px solid rgba(255, 255, 255, 0.55);
+      background: rgba(255, 255, 255, 0.92);
+      color: var(--navy);
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+      touch-action: manipulation;
+      white-space: nowrap;
     }
 
     .hero-row-status {
@@ -595,6 +637,10 @@
           </div>
           <button type="button" class="date-nav-btn" id="nextDayBtn" title="วันถัดไป">›</button>
         </div>
+        <div class="history-warn-wrap" id="historyWarnWrap">
+          <span class="history-warn-pill" id="historyWarnBadge">กำลังดูข้อมูลย้อนหลัง ไม่ใช่วันนี้</span>
+          <button type="button" class="go-today-btn" id="goTodayBtn">กลับวันนี้</button>
+        </div>
       </div>
       <div class="hero-row-status">
         <div class="status-pill" id="saveStatusBadge">ยังไม่บันทึกในเครื่อง • ยังไม่บันทึกใน Cloud</div>
@@ -688,8 +734,8 @@
     <!-- Tab 5: Sync & Backup -->
     <section class="panel" id="panel-sync">
       <div class="card">
-        <h3>Google Sheets (ปลายทางออนไลน์)</h3>
-        <div class="hint">ระบบเซฟในเครื่องและส่งออนไลน์ให้อัตโนมัติหลังแก้ข้อมูล (ผ่าน Apps Script เข้า Google Sheets ไม่ใช่ไฟล์ลง Google Drive โดยตรง)</div>
+        <h3>Google Sheets</h3>
+        <div class="hint">ระบบจะบันทึกข้อมูลในเครื่อง และใน Cloud อัตโนมัติหลังแก้ข้อมูล (ผ่าน Apps Script เข้า Google Sheets)</div>
         <div class="hint" id="syncStatusText">สถานะ: ยังไม่บันทึกใน Cloud • ค้างส่งทั้งหมด 0 กะ</div>
         <div class="action-row">
           <button type="button" class="btn btn-emerald" id="syncNowBtn">ส่งออนไลน์เดี๋ยวนี้</button>
@@ -1817,6 +1863,19 @@
           if (dateBtn) dateBtn.textContent = formatThaiDateBadge(state.date);
           if (dateInp) dateInp.value = state.date;
 
+          const warnWrap = document.getElementById('historyWarnWrap');
+          const warnBadge = document.getElementById('historyWarnBadge');
+          const today = todayISO();
+          if (warnWrap) {
+            const isNotToday = state.date !== today;
+            warnWrap.style.display = isNotToday ? 'inline-flex' : 'none';
+            if (warnBadge && isNotToday) {
+              warnBadge.textContent = state.date < today
+                ? 'กำลังดูข้อมูลย้อนหลัง ไม่ใช่วันนี้'
+                : 'กำลังดูข้อมูลล่วงหน้า ไม่ใช่วันนี้';
+            }
+          }
+
           document.querySelectorAll('.shift-btn').forEach(b => {
             b.classList.toggle('active', b.dataset.shift === state.shift);
           });
@@ -2276,6 +2335,10 @@
 
       on('prevDayBtn', 'click', () => shiftDateBy(-1));
       on('nextDayBtn', 'click', () => shiftDateBy(1));
+      on('goTodayBtn', 'click', () => {
+        state.date = todayISO();
+        onDateChanged();
+      });
 
       on('dateInput', 'change', e => {
         if (e.target.value) {
@@ -2491,3 +2554,4 @@
   </script>
 </body>
 </html>
+
