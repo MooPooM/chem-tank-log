@@ -49,43 +49,54 @@
       min-height: 100dvh;
       margin: 0 auto;
       background: var(--bg);
-      padding: 10px 10px calc(var(--bottom-h) + env(safe-area-inset-bottom) + 20px);
+      padding: 8px 10px calc(var(--bottom-h) + env(safe-area-inset-bottom) + 20px);
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 8px;
     }
 
     .hero-card {
       background: linear-gradient(145deg, var(--navy), var(--navy-2));
       color: #fff;
-      border-radius: 16px;
-      padding: 14px;
-      box-shadow: 0 8px 24px rgba(15, 41, 107, 0.18);
+      border-radius: 15px;
+      padding: 10px 12px;
+      box-shadow: 0 6px 18px rgba(15, 41, 107, 0.16);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
     }
 
     .hero-top {
       display: flex;
       justify-content: space-between;
       align-items: flex-start;
-      gap: 10px;
+      gap: 8px;
     }
 
-    .hero-title { font-size: 16px; font-weight: 700; line-height: 1.25; margin: 0; }
-    .hero-sub { font-size: 11.5px; opacity: 0.9; margin-top: 3px; }
+    .hero-title { font-size: 14.5px; font-weight: 700; line-height: 1.2; margin: 0; }
+    .hero-sub { font-size: 11px; opacity: 0.88; margin-top: 2px; line-height: 1.25; }
+
+    .hero-right {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 5px;
+      flex-shrink: 0;
+    }
 
     .status-pill {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      margin-top: 8px;
-      padding: 4px 10px;
+      gap: 5px;
+      padding: 3px 8px;
       border-radius: 999px;
       background: rgba(16, 185, 129, 0.22);
       border: 1px solid rgba(16, 185, 129, 0.45);
       color: #d1fae5;
-      font-size: 11.5px;
+      font-size: 10.5px;
       font-weight: 600;
       max-width: 100%;
+      white-space: nowrap;
     }
 
     .status-pill.pending {
@@ -102,13 +113,13 @@
     }
 
     .date-nav-btn {
-      width: 30px;
-      height: 34px;
-      border-radius: 10px;
+      width: 26px;
+      height: 30px;
+      border-radius: 9px;
       border: 1px solid rgba(255, 255, 255, 0.28);
       background: rgba(255, 255, 255, 0.14);
       color: #fff;
-      font-size: 16px;
+      font-size: 15px;
       font-weight: 700;
       cursor: pointer;
       touch-action: manipulation;
@@ -125,9 +136,9 @@
       background: rgba(255, 255, 255, 0.14);
       border: 1px solid rgba(255, 255, 255, 0.28);
       color: #fff;
-      border-radius: 12px;
-      padding: 8px 11px;
-      font-size: 12.5px;
+      border-radius: 10px;
+      padding: 6px 9px;
+      font-size: 11.5px;
       font-weight: 700;
       white-space: nowrap;
       cursor: pointer;
@@ -151,28 +162,27 @@
     .shift-switch {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 6px;
-      margin-top: 12px;
+      gap: 5px;
       background: rgba(255, 255, 255, 0.12);
-      padding: 4px;
-      border-radius: 12px;
+      padding: 3px;
+      border-radius: 10px;
     }
 
     .shift-btn {
       border: 0;
-      border-radius: 9px;
-      padding: 8px 6px;
+      border-radius: 8px;
+      padding: 5px 6px;
       background: transparent;
       color: #e2e8f0;
       font-weight: 700;
-      font-size: 13px;
+      font-size: 12px;
       cursor: pointer;
       touch-action: manipulation;
-      line-height: 1.25;
+      line-height: 1.15;
     }
 
     .shift-btn.active { background: #fff; color: var(--navy); }
-    .shift-btn small { display: block; font-size: 11px; font-weight: 500; opacity: 0.85; }
+    .shift-btn small { display: block; font-size: 10px; font-weight: 500; opacity: 0.85; }
 
     .tabs {
       display: grid;
@@ -576,15 +586,17 @@
         <div>
           <h1 class="hero-title">Chemical Tank Level &amp; Consumption Monitoring</h1>
           <div class="hero-sub">PAC &amp; NaOCl (Pretreatment) • 2-Shift Monitoring</div>
-          <div class="status-pill" id="saveStatusBadge">ยังไม่เซฟ • ยังไม่ส่งออนไลน์</div>
         </div>
-        <div class="date-group">
-          <button type="button" class="date-nav-btn" id="prevDayBtn" title="วันก่อนหน้า">‹</button>
-          <div class="date-picker-wrap">
-            <button type="button" class="date-btn" id="datePickerBtn">--</button>
-            <input type="date" class="date-overlay-input" id="dateInput" aria-label="เลือกวันที่" />
+        <div class="hero-right">
+          <div class="date-group">
+            <button type="button" class="date-nav-btn" id="prevDayBtn" title="วันก่อนหน้า">‹</button>
+            <div class="date-picker-wrap">
+              <button type="button" class="date-btn" id="datePickerBtn">--</button>
+              <input type="date" class="date-overlay-input" id="dateInput" aria-label="เลือกวันที่" />
+            </div>
+            <button type="button" class="date-nav-btn" id="nextDayBtn" title="วันถัดไป">›</button>
           </div>
-          <button type="button" class="date-nav-btn" id="nextDayBtn" title="วันถัดไป">›</button>
+          <div class="status-pill" id="saveStatusBadge">ยังไม่เซฟ • ยังไม่ส่งออนไลน์</div>
         </div>
       </div>
 
@@ -1955,7 +1967,6 @@
           ctx.stroke();
           ctx.restore();
 
-          // กราฟเส้น Actual (ไม่มี mark จุดหรือสามเหลี่ยม)
           if (actualPts.length > 0) {
             ctx.strokeStyle = strokeColor;
             ctx.lineWidth = 4;
