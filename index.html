@@ -283,7 +283,53 @@
       display: flex;
       flex-direction: column;
       gap: 10px;
-      padding-bottom: 118px;
+      padding-bottom: 126px;
+    }
+
+    .note-card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+    }
+
+    .note-card h3 {
+      margin: 0;
+      font-size: 14.5px;
+      color: var(--navy);
+    }
+
+    .note-textarea {
+      width: 100%;
+      min-height: 88px;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 14px;
+      line-height: 1.45;
+      color: var(--text);
+      background: #fff;
+      font-family: inherit;
+      resize: vertical;
+      outline: none;
+    }
+
+    .note-textarea:focus {
+      border-color: var(--navy-2);
+      box-shadow: 0 0 0 3px rgba(28, 63, 148, 0.12);
+    }
+
+    .note-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 11.5px;
+      color: var(--muted);
     }
 
     .daily-sticky-actions {
@@ -662,7 +708,22 @@
 
     <!-- Tab 1: Daily Log -->
     <section class="panel active" id="panel-daily">
-      <div class="daily-scroll-pane" id="dailyTablesContainer"></div>
+      <div class="daily-scroll-pane">
+        <div id="dailyTablesContainer" style="display:flex;flex-direction:column;gap:10px;"></div>
+        <div class="note-card" id="shiftNoteCard">
+          <h3>หมายเหตุ</h3>
+          <textarea
+            class="note-textarea"
+            id="shiftNoteInput"
+            placeholder="พิมพ์หมายเหตุของกะนี้ เช่น การ Unload สารเคมี, ปัญหาปั๊ม หรือข้อสังเกต..."
+            aria-label="หมายเหตุ"
+          ></textarea>
+          <div class="note-meta">
+            <span id="noteStatusText">บันทึกอัตโนมัติในเครื่องและซิงก์ไป Google Sheets</span>
+            <span id="noteCharCount">0 ตัวอักษร</span>
+          </div>
+        </div>
+      </div>
       <div class="daily-sticky-actions" id="dailyStickyActions">
         <div class="action-row">
           <button type="button" class="btn btn-emerald" id="dailyDataBtn">Data</button>
@@ -954,6 +1015,7 @@
           rates: { pac: DEFAULT_RATES.pac, nao: DEFAULT_RATES.nao },
           pac: times.map(() => ''),
           nao: times.map(() => ''),
+          note: '',
           savedAt: null
         };
       }
@@ -971,7 +1033,7 @@
             const s = day[sh];
             if (!s || typeof s !== 'object') continue;
             const hit = [...(Array.isArray(s.pac) ? s.pac : []), ...(Array.isArray(s.nao) ? s.nao : [])]
-              .some(v => !isEmptyVal(v));
+              .some(v => !isEmptyVal(v)) || (typeof s.note === 'string' && s.note.trim().length > 0);
             if (hit) return true;
           }
         }
@@ -1096,7 +1158,30 @@
         };
         entry.pac = Array.from({ length: expectedLen }, (_, i) => (Array.isArray(entry.pac) && entry.pac[i] !== undefined && entry.pac[i] !== null ? entry.pac[i] : ''));
         entry.nao = Array.from({ length: expectedLen }, (_, i) => (Array.isArray(entry.nao) && entry.nao[i] !== undefined && entry.nao[i] !== null ? entry.nao[i] : ''));
+        entry.note = typeof entry.note === 'string' ? entry.note : '';
         return entry;
+      }
+
+      function renderNoteUI() {
+        const entry = ensureShiftData(state.date, state.shift);
+        const noteEl = document.getElementById('shiftNoteInput');
+        const countEl = document.getElementById('noteCharCount');
+        const statusEl = document.getElementById('noteStatusText');
+        if (noteEl && document.activeElement !== noteEl) {
+          noteEl.value = entry.note || '';
+        }
+        const len = (entry.note || '').length;
+        if (countEl) countEl.textContent = `${len} ตัวอักษร`;
+        if (statusEl) {
+          const key = shiftKeyOf(state.date, state.shift);
+          if (state.queue[key]) {
+            statusEl.textContent = 'บันทึกในเครื่องแล้ว • รอซิงก์ไป Google Sheets';
+          } else if (state.syncMeta[key]) {
+            statusEl.textContent = `บันทึกในเครื่องและ Google Sheets แล้ว (${state.syncMeta[key]})`;
+          } else {
+            statusEl.textContent = 'บันทึกอัตโนมัติในเครื่องและซิงก์ไป Google Sheets';
+          }
+        }
       }
 
       function getEffectiveChemValues(dateKey, shiftKey, chemKey) {
@@ -1239,6 +1324,7 @@
               : (lastSheetTime ? `บันทึกข้อมูลใน Cloud ล่าสุด ${lastSheetTime}` : 'ยังไม่บันทึกใน Cloud');
           detail.textContent = `สถานะ: ${stateText} • ค้างส่งทั้งหมด ${pendingCount} กะ`;
         }
+        renderNoteUI();
       }
 
       function persistAll(createSnapshot) {
@@ -1335,11 +1421,21 @@
           });
         });
 
+        rows.push({
+          chem: 'NOTE',
+          time: '',
+          plan: '',
+          actual: entry.note || '',
+          consumption: '',
+          isUnload: false
+        });
+
         return {
           token: cfg.token,
           date: dateKey,
           shift: shiftKey === 'night' ? 'NIGHT' : 'MORNING',
-          payload: { rates: entry.rates, pac: pacEff, nao: naoEff, savedAt: entry.savedAt },
+          note: entry.note || '',
+          payload: { rates: entry.rates, pac: pacEff, nao: naoEff, note: entry.note || '', savedAt: entry.savedAt },
           rows,
           updatedBy: cfg.updatedBy
         };
@@ -1411,6 +1507,13 @@
         }, delayMs);
       }
 
+      function extractIncomingNote(d) {
+        if (!d || typeof d !== 'object') return '';
+        if (typeof d.note === 'string') return d.note;
+        if (d.payload && typeof d.payload.note === 'string') return d.payload.note;
+        return '';
+      }
+
       async function pullShiftFromSheets(silent) {
         const cfg = getSyncConfig();
         const shiftParam = state.shift === 'night' ? 'NIGHT' : 'MORNING';
@@ -1429,6 +1532,8 @@
             }
             if (Array.isArray(d.pac)) entry.pac = d.pac.slice(0, entry.pac.length);
             if (Array.isArray(d.nao)) entry.nao = d.nao.slice(0, entry.nao.length);
+            const incomingNote = extractIncomingNote(d);
+            if (incomingNote || !entry.note) entry.note = incomingNote;
             const key = shiftKeyOf(state.date, state.shift);
             delete state.queue[key];
             state.syncMeta[key] = nowHHMM();
@@ -1465,7 +1570,12 @@
                 if (dayObj[sh] && typeof dayObj[sh] === 'object') {
                   const k = shiftKeyOf(dateKey, sh);
                   if (state.queue[k]) return;
-                  state.store[dateKey][sh] = dayObj[sh];
+                  const existingNote = state.store[dateKey][sh] && typeof state.store[dateKey][sh].note === 'string'
+                    ? state.store[dateKey][sh].note : '';
+                  const incomingNote = extractIncomingNote(dayObj[sh]);
+                  state.store[dateKey][sh] = Object.assign({}, dayObj[sh], {
+                    note: incomingNote || existingNote || ''
+                  });
                   state.syncMeta[k] = nowHHMM();
                   count++;
                 }
@@ -1487,7 +1597,7 @@
         persistAll(false);
         renderAll();
         const entry = ensureShiftData(state.date, state.shift);
-        const hasLocal = [...entry.pac, ...entry.nao].some(v => !isEmptyVal(v));
+        const hasLocal = [...entry.pac, ...entry.nao].some(v => !isEmptyVal(v)) || !!(entry.note && entry.note.trim());
         if (!hasLocal) pullShiftFromSheets(true);
       }
 
@@ -1890,6 +2000,7 @@
           if (bEl && !bEl.dataset.touched) bEl.value = state.sync.updatedBy;
 
           renderDailyTables();
+          renderNoteUI();
           renderTrendRangeUI();
           if (state.tab === 'trend') {
             drawTrendCanvas('pacTrendCanvas', buildTrendSeries('pac', state.trendRange), '#16a34a');
@@ -1912,7 +2023,9 @@
         const reportRange = normalizeRange(state.prefs.reportRange);
         const scale = state.prefs.scale;
         const baseW = 1200;
-        const baseH = 2130;
+        const noteLines = (entry.note || '').trim() ? (entry.note || '').trim().split(/\r?\n/) : ['—'];
+        const noteBoxH = Math.max(120, 74 + Math.min(6, noteLines.length) * 28);
+        const baseH = 2130 + noteBoxH + 28;
 
         const canvas = document.createElement('canvas');
         canvas.width = baseW * scale;
@@ -2196,6 +2309,22 @@
         drawMiniTrendCard(60, chartY, cardW, chartH, `PAC Trend (L)${trendSuffix}`, buildTrendSeries('pac', reportRange), '#16a34a', '#dcfce7');
         drawMiniTrendCard(60 + cardW + chartGap, chartY, cardW, chartH, `NaOCl Trend (L)${trendSuffix}`, buildTrendSeries('nao', reportRange), '#0284c7', '#e0f2fe');
 
+        const noteY = chartY + chartH + 28;
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = '#dbe3ee';
+        ctx.lineWidth = 2;
+        ctx.fillRect(60, noteY, baseW - 120, noteBoxH);
+        ctx.strokeRect(60, noteY, baseW - 120, noteBoxH);
+        ctx.fillStyle = '#0f296b';
+        ctx.font = 'bold 22px sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText('หมายเหตุ (Notes)', 84, noteY + 38);
+        ctx.fillStyle = '#334155';
+        ctx.font = '20px sans-serif';
+        noteLines.slice(0, 6).forEach((line, idx) => {
+          ctx.fillText(line.slice(0, 96), 84, noteY + 74 + idx * 28);
+        });
+
         ctx.fillStyle = '#64748b';
         ctx.font = '18px sans-serif';
         ctx.textAlign = 'center';
@@ -2261,11 +2390,12 @@
             if (!s) return;
             const pacEff = getEffectiveChemValues(d, sh, 'pac').vals;
             const naoEff = getEffectiveChemValues(d, sh, 'nao').vals;
-            const has = [...pacEff, ...naoEff].some(v => !isEmptyVal(v));
+            const hasNote = typeof s.note === 'string' && s.note.trim().length > 0;
+            const has = [...pacEff, ...naoEff].some(v => !isEmptyVal(v)) || hasNote;
             if (!has) return;
             const pacC = computeChem(pacEff, (s.rates && s.rates.pac !== undefined) ? s.rates.pac : DEFAULT_RATES.pac).totalCons;
             const naoC = computeChem(naoEff, (s.rates && s.rates.nao !== undefined) ? s.rates.nao : DEFAULT_RATES.nao).totalCons;
-            items.push({ d, sh, pacC, naoC });
+            items.push({ d, sh, pacC, naoC, note: (s.note || '').trim() });
           });
         });
 
@@ -2278,7 +2408,7 @@
           <div class="data-item" data-date="${it.d}" data-shift="${it.sh}">
             <div>
               <strong>${formatThaiDateBadge(it.d)} • ${SHIFTS[it.sh].label}</strong>
-              <div class="hint">PAC: ${it.pacC} L | NaOCl: ${it.naoC} L</div>
+              <div class="hint">PAC: ${it.pacC} L | NaOCl: ${it.naoC} L${it.note ? ' • มีหมายเหตุ' : ''}</div>
             </div>
             <span class="status-tag">เปิดดู</span>
           </div>
@@ -2304,6 +2434,14 @@
 
       ['sheetUrlInput', 'sheetTokenInput', 'sheetByInput'].forEach(id => {
         on(id, 'input', e => { e.target.dataset.touched = '1'; });
+      });
+
+      on('shiftNoteInput', 'input', e => {
+        const entry = ensureShiftData(state.date, state.shift);
+        entry.note = e.target.value;
+        persistAll(false);
+        scheduleAutoSync(1200);
+        renderNoteUI();
       });
 
       document.querySelectorAll('#trendRangeBar .range-btn').forEach(btn => {
@@ -2418,12 +2556,14 @@
         const naoVals = getEffectiveChemValues(state.date, state.shift, 'nao').vals;
         const pacC = computeChem(pacVals, entry.rates.pac);
         const naoC = computeChem(naoVals, entry.rates.nao);
-        const lines = ['Date,Shift,Time,PAC_Plan,PAC_Actual,PAC_Cons,NaOCl_Plan,NaOCl_Actual,NaOCl_Cons'];
+        const lines = ['Date,Shift,Time,PAC_Plan,PAC_Actual,PAC_Cons,NaOCl_Plan,NaOCl_Actual,NaOCl_Cons,Note'];
         times.forEach((t, i) => {
+          const safeNote = `"${String(entry.note || '').replace(/"/g, '""')}"`;
           lines.push([
             state.date, state.shift, t,
             pacC.plans[i] !== null ? pacC.plans[i] : '', pacVals[i], pacC.cons[i] !== null ? pacC.cons[i] : '',
-            naoC.plans[i] !== null ? naoC.plans[i] : '', naoVals[i], naoC.cons[i] !== null ? naoC.cons[i] : ''
+            naoC.plans[i] !== null ? naoC.plans[i] : '', naoVals[i], naoC.cons[i] !== null ? naoC.cons[i] : '',
+            i === 0 ? safeNote : ''
           ].join(','));
         });
         const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
