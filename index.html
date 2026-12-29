@@ -2353,9 +2353,8 @@
         const ext = state.prefs.format === 'jpeg' ? 'jpg' : 'png';
         const mime = state.prefs.format === 'jpeg' ? 'image/jpeg' : 'image/png';
         const file = new File([blob], `chem_report_${state.date}_${state.shift}.${ext}`, { type: mime });
-        const shareText = `Chemical Shift Report\n${SHIFTS[state.shift].label}\nวันที่ ${formatThaiDateBadge(state.date)}`;
         if (navigator.canShare && navigator.canShare({ files: [file] })) {
-          await navigator.share({ text: shareText, files: [file] });
+          await navigator.share({ files: [file] });
         } else {
           showToast('อุปกรณ์ไม่รองรับแชร์ไฟล์โดยตรง ให้กด Download');
         }
