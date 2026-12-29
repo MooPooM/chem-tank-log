@@ -1356,6 +1356,45 @@
         }
       }
 
+      async function pullAllFromSheets(silent) {
+        const cfg = getSyncConfig();
+        if (!silent) showToast('กำลังดึงข้อมูลทั้งหมดจากชีต...');
+
+        try {
+          const url = `${cfg.url}?token=${encodeURIComponent(cfg.token)}&action=all`;
+          const res = await fetch(url);
+          const json = await res.json();
+          if (json && json.ok && json.all && typeof json.all === 'object') {
+            const incoming = json.all;
+            let count = 0;
+            Object.keys(incoming).forEach(dateKey => {
+              const dayObj = incoming[dateKey];
+              if (!dayObj || typeof dayObj !== 'object') return;
+              if (!state.store[dateKey] || typeof state.store[dateKey] !== 'object') {
+                state.store[dateKey] = {};
+              }
+              ['morning', 'night'].forEach(sh => {
+                if (dayObj[sh] && typeof dayObj[sh] === 'object') {
+                  const k = shiftKeyOf(dateKey, sh);
+                  if (state.queue[k]) return; // กันทับข้อมูลที่ยังรอส่งในคิว
+                  state.store[dateKey][sh] = dayObj[sh];
+                  state.syncMeta[k] = nowHHMM();
+                  count++;
+                }
+              });
+            });
+            saveQueueAndMeta();
+            persistAll(true);
+            renderAll();
+            if (!silent) showToast(`ดึงข้อมูลทั้งหมดแล้ว (${count} กะ)`);
+          } else if (!silent) {
+            showToast('ไม่พบข้อมูลในชีต');
+          }
+        } catch (_) {
+          if (!silent) showToast('เชื่อมต่อ Google Sheets ไม่สำเร็จ');
+        }
+      }
+
       function onDateOrShiftChanged() {
         persistAll(false);
         renderAll();
@@ -2130,7 +2169,7 @@
 
       on('saveSyncConfigBtn', 'click', saveSyncConfig);
       on('syncNowBtn', 'click', () => syncShiftToSheets(false));
-      on('pullFromSheetBtn', 'click', () => pullShiftFromSheets(false));
+      on('pullFromSheetBtn', 'click', () => pullAllFromSheets(false));
       on('modalPullSheetBtn', 'click', async () => {
         await pullShiftFromSheets(false);
         const dm = document.getElementById('dataModal');
@@ -2333,7 +2372,12 @@
 
       ensureShiftData(state.date, state.shift);
       renderAll();
-      flushSyncQueue();
+      (async () => {
+        await flushSyncQueue();
+        if (navigator.onLine) {
+          await pullAllFromSheets(true);
+        }
+      })();
     })();
   </script>
 </body>
