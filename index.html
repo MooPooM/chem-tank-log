@@ -461,7 +461,7 @@
 
     canvas.chart-box {
       width: 100%;
-      height: 230px;
+      height: 265px;
       border: 1px solid var(--line);
       border-radius: 12px;
       background: #fff;
@@ -864,9 +864,10 @@
         return `${String(d).padStart(2, '0')}-${months[(m - 1) % 12]}-${y}`;
       }
 
-      function formatShortDate(iso) {
-        const [, m, d] = String(iso || '').split('-');
-        return `${m || ''}-${d || ''}`;
+      function formatDDMMYY(iso) {
+        const safeIso = /^\d{4}-\d{2}-\d{2}$/.test(iso || '') ? iso : todayISO();
+        const [y, m, d] = safeIso.split('-');
+        return `${d || ''}/${m || ''}/${String(y || '').slice(-2)}`;
       }
 
       function createEmptyShift(shiftKey) {
@@ -1058,9 +1059,10 @@
           const calc = computeChem(vals, rate);
           const nums = vals.map(v => (isEmptyVal(v) || Number.isNaN(Number(v)) ? null : Number(v)));
           const planSeries = calc.plans.map((p, i) => (calc.isUnload[i] && nums[i] !== null ? nums[i] : p));
+          const shortDate = formatDDMMYY(state.date);
           return {
             mode,
-            labels: times,
+            labels: times.map(t => `${shortDate} ${t}`),
             nums,
             planSeries,
             isUnload: calc.isUnload,
@@ -1080,6 +1082,7 @@
 
         for (let d = 0; d < spanDays; d++) {
           const dateKey = addDaysISO(startDate, d);
+          const shortDate = formatDDMMYY(dateKey);
           shiftOrder.forEach(sh => {
             const dayObj = state.store[dateKey];
             const shObj = dayObj && dayObj[sh];
@@ -1087,12 +1090,11 @@
             const eff = getEffectiveChemValues(dateKey, sh, chemKey).vals;
             const shRate = (shObj.rates && typeof shObj.rates[chemKey] === 'number') ? shObj.rates[chemKey] : rate;
             const calc = computeChem(eff, shRate);
-            const times = SHIFTS[sh].times;
 
             for (let i = eff.length - 1; i >= 0; i--) {
               if (!isEmptyVal(eff[i]) && !Number.isNaN(Number(eff[i]))) {
                 const v = Number(eff[i]);
-                labels.push(spanDays === 1 ? `${sh === 'morning' ? 'เช้า' : 'ดึก'} ${times[i]}` : `${formatShortDate(dateKey)} ${sh === 'morning' ? 'ช' : 'ด'}`);
+                labels.push(shortDate);
                 nums.push(v);
                 planSeries.push(calc.plans[i] !== null ? calc.plans[i] : v);
                 isUnload.push(!!calc.isUnload[i]);
@@ -1560,7 +1562,7 @@
           const dpr = Math.min(window.devicePixelRatio || 1, 2);
           const rect = canvas.getBoundingClientRect();
           const w = Math.max(260, rect.width || 320);
-          const h = Math.max(180, rect.height || 230);
+          const h = Math.max(220, rect.height || 265);
           canvas.width = w * dpr;
           canvas.height = h * dpr;
           const ctx = canvas.getContext('2d');
@@ -1575,7 +1577,7 @@
           const maxV = validPts.length ? Math.max(...validPts) : 100;
           const span = Math.max(1, maxV - minV);
 
-          const padL = 48, padR = 16, padT = 18, padB = 34;
+          const padL = 48, padR = 18, padT = 18, padB = 56;
           const plotW = w - padL - padR;
           const plotH = h - padT - padB;
 
@@ -1623,11 +1625,21 @@
           ctx.fillText(String(Math.round(maxV)), padL - 6, padT + 4);
           ctx.fillText(String(Math.round(minV)), padL - 6, padT + plotH);
 
-          ctx.textAlign = 'center';
-          const step = Math.max(1, Math.ceil(labels.length / 6));
+          // แกน X แสดง DD/MM/YY เอียง -45 องศา
+          const step = Math.max(1, Math.ceil(labels.length / 8));
           labels.forEach((t, i) => {
             if (i % step === 0 || i === labels.length - 1) {
-              ctx.fillText(t, xAt(i), h - 10);
+              const x = xAt(i);
+              const y = padT + plotH + 10;
+              ctx.save();
+              ctx.translate(x, y);
+              ctx.rotate(-Math.PI / 4);
+              ctx.textAlign = 'right';
+              ctx.textBaseline = 'middle';
+              ctx.fillStyle = '#334155';
+              ctx.font = '10.5px sans-serif';
+              ctx.fillText(t, 0, 0);
+              ctx.restore();
             }
           });
         } catch (err) {
@@ -1778,7 +1790,7 @@
         const reportRange = normalizeRange(state.prefs.reportRange);
         const scale = state.prefs.scale;
         const baseW = 1200;
-        const baseH = 2040;
+        const baseH = 2110;
 
         const canvas = document.createElement('canvas');
         canvas.width = baseW * scale;
@@ -1869,7 +1881,7 @@
           const span = Math.max(1, maxV - minV);
           const midV = minV + span / 2;
 
-          const padL = 74, padR = 26, padT = 62, padB = 46;
+          const padL = 74, padR = 30, padT = 62, padB = 92;
           const plotX = x + padL;
           const plotY = yTop + padT;
           const plotW = w - padL - padR;
@@ -1895,13 +1907,20 @@
             ctx.fillText(String(Math.round(g.val)), plotX - 10, g.yy + 5);
           });
 
-          ctx.textAlign = 'center';
-          ctx.fillStyle = '#475569';
-          ctx.font = '15px sans-serif';
-          const step = Math.max(1, Math.ceil(labels.length / 5));
+          const step = Math.max(1, Math.ceil(labels.length / 7));
           labels.forEach((t, i) => {
             if (i % step === 0 || i === labels.length - 1) {
-              ctx.fillText(t, xAt(i), plotY + plotH + 28);
+              const lx = xAt(i);
+              const ly = plotY + plotH + 14;
+              ctx.save();
+              ctx.translate(lx, ly);
+              ctx.rotate(-Math.PI / 4);
+              ctx.textAlign = 'right';
+              ctx.textBaseline = 'middle';
+              ctx.fillStyle = '#334155';
+              ctx.font = '14px sans-serif';
+              ctx.fillText(t, 0, 0);
+              ctx.restore();
             }
           });
 
@@ -1936,37 +1955,17 @@
           ctx.stroke();
           ctx.restore();
 
+          // กราฟเส้น Actual (ไม่มี mark จุดหรือสามเหลี่ยม)
           if (actualPts.length > 0) {
             ctx.strokeStyle = strokeColor;
             ctx.lineWidth = 4;
+            ctx.lineJoin = 'round';
+            ctx.lineCap = 'round';
             ctx.beginPath();
             actualPts.forEach((p, idx) => {
               if (idx === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
             });
             ctx.stroke();
-
-            actualPts.forEach(p => {
-              if (series.isUnload && series.isUnload[p.i]) {
-                ctx.beginPath();
-                ctx.moveTo(p.x, p.y - 11);
-                ctx.lineTo(p.x + 10, p.y + 8);
-                ctx.lineTo(p.x - 10, p.y + 8);
-                ctx.closePath();
-                ctx.fillStyle = '#f59e0b';
-                ctx.fill();
-                ctx.strokeStyle = '#b45309';
-                ctx.lineWidth = 2;
-                ctx.stroke();
-              } else {
-                ctx.beginPath();
-                ctx.arc(p.x, p.y, 7, 0, Math.PI * 2);
-                ctx.fillStyle = '#ffffff';
-                ctx.fill();
-                ctx.strokeStyle = strokeColor;
-                ctx.lineWidth = 3.5;
-                ctx.stroke();
-              }
-            });
           }
           ctx.restore();
         }
@@ -2047,7 +2046,7 @@
         drawMiniSummaryCard(60 + cardW + chartGap, sumY, cardW, sumH, 'NaOCl Summary (per Shift)', naoCalcSum, '#0ea5e9', '#cbd5e1');
 
         const chartY = sumY + sumH + 28;
-        const chartH = 380;
+        const chartH = 445;
         const trendSuffix = reportRange === 'shift' ? ' (per Shift)' : ` (${RANGE_LABELS[reportRange]})`;
         drawMiniTrendCard(60, chartY, cardW, chartH, `PAC Trend (L)${trendSuffix}`, buildTrendSeries('pac', reportRange), '#16a34a', '#dcfce7');
         drawMiniTrendCard(60 + cardW + chartGap, chartY, cardW, chartH, `NaOCl Trend (L)${trendSuffix}`, buildTrendSeries('nao', reportRange), '#0284c7', '#e0f2fe');
