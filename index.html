@@ -597,7 +597,7 @@
         </div>
       </div>
       <div class="hero-row-status">
-        <div class="status-pill" id="saveStatusBadge">ยังไม่เซฟ • ยังไม่ส่งออนไลน์</div>
+        <div class="status-pill" id="saveStatusBadge">ยังไม่บันทึกในเครื่อง • ยังไม่บันทึกใน Cloud</div>
       </div>
       <div class="shift-switch">
         <button type="button" class="shift-btn active" data-shift="morning">
@@ -690,7 +690,7 @@
       <div class="card">
         <h3>Google Sheets (ปลายทางออนไลน์)</h3>
         <div class="hint">ระบบเซฟในเครื่องและส่งออนไลน์ให้อัตโนมัติหลังแก้ข้อมูล (ผ่าน Apps Script เข้า Google Sheets ไม่ใช่ไฟล์ลง Google Drive โดยตรง)</div>
-        <div class="hint" id="syncStatusText">สถานะ: ยังไม่ส่งออนไลน์ • ค้างส่งทั้งหมด 0 กะ</div>
+        <div class="hint" id="syncStatusText">สถานะ: ยังไม่บันทึกใน Cloud • ค้างส่งทั้งหมด 0 กะ</div>
         <div class="action-row">
           <button type="button" class="btn btn-emerald" id="syncNowBtn">ส่งออนไลน์เดี๋ยวนี้</button>
           <button type="button" class="btn btn-soft" id="pullFromSheetBtn">ดึงข้อมูลจากชีต</button>
@@ -1143,14 +1143,14 @@
         const isPendingHere = !!state.queue[key];
         const lastSheetTime = state.syncMeta[key];
 
-        const localPart = state.localTime ? `เซฟในเครื่อง ${state.localTime}` : 'ยังไม่เซฟ';
-        let sheetPart = 'ยังไม่ส่งออนไลน์';
+        const localPart = state.localTime ? `บันทึกข้อมูลในเครื่อง ${state.localTime}` : 'ยังไม่บันทึกในเครื่อง';
+        let sheetPart = 'ยังไม่บันทึกใน Cloud';
         if (state.syncingNow) {
-          sheetPart = 'กำลังส่ง...';
+          sheetPart = 'กำลังบันทึกใน Cloud...';
         } else if (isPendingHere) {
           sheetPart = 'รอเน็ต (ค้างส่ง)';
         } else if (lastSheetTime) {
-          sheetPart = `ส่งออนไลน์แล้ว ${lastSheetTime} ✓`;
+          sheetPart = `บันทึกข้อมูลใน Cloud ${lastSheetTime} ✓`;
         }
 
         if (badge) {
@@ -1159,10 +1159,10 @@
         }
         if (detail) {
           const stateText = state.syncingNow
-            ? 'กำลังส่งข้อมูลขึ้น Google Sheets...'
+            ? 'กำลังบันทึกข้อมูลใน Cloud...'
             : isPendingHere
-              ? 'รอเน็ต (ค้างส่ง) — ระบบเก็บในเครื่องแล้ว'
-              : (lastSheetTime ? `ส่งออนไลน์แล้วล่าสุด ${lastSheetTime}` : 'ยังไม่ส่งออนไลน์');
+              ? 'รอเน็ต (ค้างส่ง) — ระบบบันทึกข้อมูลในเครื่องแล้ว'
+              : (lastSheetTime ? `บันทึกข้อมูลใน Cloud ล่าสุด ${lastSheetTime}` : 'ยังไม่บันทึกใน Cloud');
           detail.textContent = `สถานะ: ${stateText} • ค้างส่งทั้งหมด ${pendingCount} กะ`;
         }
       }
@@ -1316,12 +1316,12 @@
         try {
           await flushSyncQueue();
           if (!state.queue[key]) {
-            if (!silent) showToast('เซฟในเครื่องและส่งออนไลน์แล้ว');
+            if (!silent) showToast('บันทึกในเครื่องและบันทึกใน Cloud แล้ว');
           } else if (!silent) {
-            showToast('เซฟในเครื่องแล้ว (รอเน็ตค้างส่ง)');
+            showToast('บันทึกในเครื่องแล้ว (รอเน็ตค้างส่ง)');
           }
         } catch (_) {
-          if (!silent) showToast('เซฟในเครื่องแล้ว (รอเน็ตค้างส่ง)');
+          if (!silent) showToast('บันทึกในเครื่องแล้ว (รอเน็ตค้างส่ง)');
         }
       }
 
