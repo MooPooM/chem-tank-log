@@ -204,6 +204,33 @@
     .panel { display: none; flex-direction: column; gap: 10px; }
     .panel.active { display: flex; }
 
+    .range-bar {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 4px;
+      background: #f1f5f9;
+      padding: 4px;
+      border-radius: 10px;
+    }
+
+    .range-btn {
+      border: 0;
+      border-radius: 7px;
+      padding: 7px 4px;
+      background: transparent;
+      color: var(--muted);
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      touch-action: manipulation;
+      white-space: nowrap;
+    }
+
+    .range-btn.active {
+      background: var(--navy);
+      color: #fff;
+    }
+
     .daily-scroll-pane {
       overflow-x: hidden;
       overflow-y: auto;
@@ -610,6 +637,17 @@
     <!-- Tab 3: Trend -->
     <section class="panel" id="panel-trend">
       <div class="card">
+        <h3>ช่วงเวลาแสดงผลกราฟ</h3>
+        <div class="range-bar" id="trendRangeBar">
+          <button type="button" class="range-btn active" data-range="shift">ในกะ</button>
+          <button type="button" class="range-btn" data-range="1d">1 วัน</button>
+          <button type="button" class="range-btn" data-range="7d">7 วัน</button>
+          <button type="button" class="range-btn" data-range="30d">30 วัน</button>
+          <button type="button" class="range-btn" data-range="90d">90 วัน</button>
+        </div>
+        <div class="hint" id="trendRangeMeta">แสดงเฉพาะในกะปัจจุบัน</div>
+      </div>
+      <div class="card">
         <h3>PAC Level Trend (L)</h3>
         <canvas class="chart-box" id="pacTrendCanvas"></canvas>
       </div>
@@ -699,6 +737,15 @@
       </div>
 
       <div class="form-grid">
+        <label>ช่วงกราฟในรายงาน
+          <select id="reportChartRange">
+            <option value="shift" selected>เฉพาะในกะ (Default)</option>
+            <option value="1d">ย้อนหลัง 1 วัน</option>
+            <option value="7d">ย้อนหลัง 7 วัน</option>
+            <option value="30d">ย้อนหลัง 30 วัน</option>
+            <option value="90d">ย้อนหลัง 90 วัน</option>
+          </select>
+        </label>
         <label>ความละเอียด (Resolution)
           <select id="exportScale">
             <option value="1">1× (1200×1650 px)</option>
@@ -710,18 +757,20 @@
             <option value="8">8× (9600×13200 px)</option>
           </select>
         </label>
+      </div>
+
+      <div class="form-grid">
         <label>รูปแบบไฟล์
           <select id="exportFormat">
             <option value="png" selected>PNG (Lossless)</option>
             <option value="jpeg">JPEG</option>
           </select>
         </label>
+        <label id="qualityRow" style="display:none;">
+          JPEG Quality: <span id="qualityVal">92%</span>
+          <input type="range" id="exportQuality" min="50" max="100" step="5" value="92" style="width:100%;" />
+        </label>
       </div>
-
-      <label id="qualityRow" style="display:none;font-size:12px;font-weight:600;color:var(--muted);">
-        JPEG Quality: <span id="qualityVal">92%</span>
-        <input type="range" id="exportQuality" min="50" max="100" step="5" value="92" style="width:100%;" />
-      </label>
 
       <div class="hint">ระดับ 6×–8× ใช้หน่วยความจำสูง หากเครื่องค้างให้ใช้ 4×–5×</div>
 
@@ -769,8 +818,20 @@
         night:   { label: 'กะดึก',   window: '19:00–07:00', times: ['18:00', '22:00', '02:00', '06:00'] }
       };
 
+      const RANGE_LABELS = {
+        shift: 'เฉพาะในกะ',
+        '1d': 'ย้อนหลัง 1 วัน',
+        '7d': 'ย้อนหลัง 7 วัน',
+        '30d': 'ย้อนหลัง 30 วัน',
+        '90d': 'ย้อนหลัง 90 วัน'
+      };
+
       const STEPS = { pac: 10, nao: 5 };
       const DEFAULT_RATES = { pac: 50, nao: 24 };
+
+      function normalizeRange(r) {
+        return Object.prototype.hasOwnProperty.call(RANGE_LABELS, r) ? r : 'shift';
+      }
 
       function todayISO() {
         const d = new Date();
@@ -801,6 +862,11 @@
         const [y, m, d] = safeIso.split('-').map(Number);
         const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
         return `${String(d).padStart(2, '0')}-${months[(m - 1) % 12]}-${y}`;
+      }
+
+      function formatShortDate(iso) {
+        const [, m, d] = String(iso || '').split('-');
+        return `${m || ''}-${d || ''}`;
       }
 
       function createEmptyShift(shiftKey) {
@@ -865,6 +931,7 @@
         const scale = allowedScales.includes(Number(prefsRaw.scale)) ? Number(prefsRaw.scale) : 5;
         const format = prefsRaw.format === 'jpeg' ? 'jpeg' : 'png';
         const quality = Math.min(100, Math.max(50, Number(prefsRaw.quality) || 92));
+        const reportRange = normalizeRange(prefsRaw.reportRange);
 
         const syncRaw = safeParse(localStorage.getItem(SYNC_CONFIG_KEY), {});
         const sync = {
@@ -881,7 +948,8 @@
 
         return {
           store, date, shift, tab: 'daily',
-          prefs: { scale, format, quality },
+          trendRange: 'shift',
+          prefs: { scale, format, quality, reportRange },
           sync, queue, syncMeta,
           localTime: '', syncingNow: false
         };
@@ -906,6 +974,10 @@
           localStorage.setItem(SYNC_QUEUE_KEY, JSON.stringify(state.queue));
           localStorage.setItem(SYNC_META_KEY, JSON.stringify(state.syncMeta));
         } catch (_) {}
+      }
+
+      function savePrefs() {
+        try { localStorage.setItem(PREFS_KEY, JSON.stringify(state.prefs)); } catch (_) {}
       }
 
       function getSyncConfig() {
@@ -973,6 +1045,71 @@
         }
 
         return { vals, inherited };
+      }
+
+      function buildTrendSeries(chemKey, rangeKey) {
+        const mode = normalizeRange(rangeKey);
+        const entry = ensureShiftData(state.date, state.shift);
+        const rate = entry.rates[chemKey];
+
+        if (mode === 'shift') {
+          const times = (SHIFTS[state.shift] || SHIFTS.morning).times;
+          const vals = getEffectiveChemValues(state.date, state.shift, chemKey).vals;
+          const calc = computeChem(vals, rate);
+          const nums = vals.map(v => (isEmptyVal(v) || Number.isNaN(Number(v)) ? null : Number(v)));
+          const planSeries = calc.plans.map((p, i) => (calc.isUnload[i] && nums[i] !== null ? nums[i] : p));
+          return {
+            mode,
+            labels: times,
+            nums,
+            planSeries,
+            isUnload: calc.isUnload,
+            pointCount: nums.filter(v => v !== null).length
+          };
+        }
+
+        const daysMap = { '1d': 1, '7d': 7, '30d': 30, '90d': 90 };
+        const spanDays = daysMap[mode] || 7;
+        const startDate = addDaysISO(state.date, -(spanDays - 1));
+        const shiftOrder = ['morning', 'night'];
+
+        const labels = [];
+        const nums = [];
+        const planSeries = [];
+        const isUnload = [];
+
+        for (let d = 0; d < spanDays; d++) {
+          const dateKey = addDaysISO(startDate, d);
+          shiftOrder.forEach(sh => {
+            const dayObj = state.store[dateKey];
+            const shObj = dayObj && dayObj[sh];
+            if (!shObj) return;
+            const eff = getEffectiveChemValues(dateKey, sh, chemKey).vals;
+            const shRate = (shObj.rates && typeof shObj.rates[chemKey] === 'number') ? shObj.rates[chemKey] : rate;
+            const calc = computeChem(eff, shRate);
+            const times = SHIFTS[sh].times;
+
+            for (let i = eff.length - 1; i >= 0; i--) {
+              if (!isEmptyVal(eff[i]) && !Number.isNaN(Number(eff[i]))) {
+                const v = Number(eff[i]);
+                labels.push(spanDays === 1 ? `${sh === 'morning' ? 'เช้า' : 'ดึก'} ${times[i]}` : `${formatShortDate(dateKey)} ${sh === 'morning' ? 'ช' : 'ด'}`);
+                nums.push(v);
+                planSeries.push(calc.plans[i] !== null ? calc.plans[i] : v);
+                isUnload.push(!!calc.isUnload[i]);
+                break;
+              }
+            }
+          });
+        }
+
+        return {
+          mode,
+          labels,
+          nums,
+          planSeries,
+          isUnload,
+          pointCount: nums.length
+        };
       }
 
       function updateBackupInfo() {
@@ -1377,7 +1514,7 @@
         }
       }
 
-      function drawTrendCanvas(canvasId, values, rate, strokeColor) {
+      function drawTrendCanvas(canvasId, series, strokeColor) {
         const canvas = document.getElementById(canvasId);
         if (!canvas) return;
         try {
@@ -1391,10 +1528,9 @@
           ctx.scale(dpr, dpr);
           ctx.clearRect(0, 0, w, h);
 
-          const times = (SHIFTS[state.shift] || SHIFTS.morning).times;
-          const calc = computeChem(values, rate);
-          const nums = values.map(v => (isEmptyVal(v) ? null : Number(v)));
-          const planSeries = calc.plans.map((p, i) => (calc.isUnload[i] && nums[i] !== null ? nums[i] : p));
+          const labels = series.labels || [];
+          const nums = series.nums || [];
+          const planSeries = series.planSeries || [];
           const validPts = [...nums, ...planSeries].filter(v => typeof v === 'number' && !Number.isNaN(v));
           const minV = validPts.length ? Math.min(...validPts) : 0;
           const maxV = validPts.length ? Math.max(...validPts) : 100;
@@ -1404,7 +1540,7 @@
           const plotW = w - padL - padR;
           const plotH = h - padT - padB;
 
-          const xAt = i => padL + (times.length > 1 ? (i / (times.length - 1)) * plotW : 0);
+          const xAt = i => padL + (labels.length > 1 ? (i / (labels.length - 1)) * plotW : plotW / 2);
           const yAt = v => padT + (1 - (v - minV) / span) * plotH;
 
           ctx.strokeStyle = '#e2e8f0';
@@ -1436,7 +1572,7 @@
           ctx.beginPath();
           started = false;
           nums.forEach((v, i) => {
-            if (v === null) return;
+            if (typeof v !== 'number') return;
             const x = xAt(i), y = yAt(v);
             if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y);
           });
@@ -1449,7 +1585,12 @@
           ctx.fillText(String(Math.round(minV)), padL - 6, padT + plotH);
 
           ctx.textAlign = 'center';
-          times.forEach((t, i) => ctx.fillText(t, xAt(i), h - 10));
+          const step = Math.max(1, Math.ceil(labels.length / 6));
+          labels.forEach((t, i) => {
+            if (i % step === 0 || i === labels.length - 1) {
+              ctx.fillText(t, xAt(i), h - 10);
+            }
+          });
         } catch (err) {
           console.error('drawTrendCanvas error:', err);
         }
@@ -1529,6 +1670,21 @@
         drawSingleSummaryCanvas('naoSummaryCanvas', 'naoSummaryText', 'NaOCl', naoCalc, '#0ea5e9', '#cbd5e1');
       }
 
+      function renderTrendRangeUI() {
+        document.querySelectorAll('#trendRangeBar .range-btn').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.range === state.trendRange);
+        });
+        const meta = document.getElementById('trendRangeMeta');
+        if (meta) {
+          const pacS = buildTrendSeries('pac', state.trendRange);
+          const naoS = buildTrendSeries('nao', state.trendRange);
+          const label = RANGE_LABELS[state.trendRange] || 'เฉพาะในกะ';
+          meta.textContent = state.trendRange === 'shift'
+            ? 'แสดงเฉพาะในกะปัจจุบัน'
+            : `แสดง ${label} ถึง ${formatThaiDateBadge(state.date)} (จุดข้อมูล PAC ${pacS.pointCount} / NaOCl ${naoS.pointCount})`;
+        }
+      }
+
       function renderAll() {
         try {
           const dateBtn = document.getElementById('datePickerBtn');
@@ -1561,9 +1717,10 @@
           if (bEl && !bEl.dataset.touched) bEl.value = state.sync.updatedBy;
 
           renderDailyTables();
+          renderTrendRangeUI();
           if (state.tab === 'trend') {
-            drawTrendCanvas('pacTrendCanvas', getEffectiveChemValues(state.date, state.shift, 'pac').vals, entry.rates.pac, '#16a34a');
-            drawTrendCanvas('naoTrendCanvas', getEffectiveChemValues(state.date, state.shift, 'nao').vals, entry.rates.nao, '#0284c7');
+            drawTrendCanvas('pacTrendCanvas', buildTrendSeries('pac', state.trendRange), '#16a34a');
+            drawTrendCanvas('naoTrendCanvas', buildTrendSeries('nao', state.trendRange), '#0284c7');
           } else if (state.tab === 'summary') {
             drawSummaryCanvas();
           }
@@ -1579,6 +1736,7 @@
         const times = (SHIFTS[state.shift] || SHIFTS.morning).times;
         const pacVals = getEffectiveChemValues(state.date, state.shift, 'pac').vals;
         const naoVals = getEffectiveChemValues(state.date, state.shift, 'nao').vals;
+        const reportRange = normalizeRange(state.prefs.reportRange);
         const scale = state.prefs.scale;
         const baseW = 1200;
         const baseH = 2040;
@@ -1605,7 +1763,7 @@
         ctx.fillText(`${formatReportDate(state.date)} • ${SHIFTS[state.shift].label} (${SHIFTS[state.shift].window})`, baseW / 2, 122);
         ctx.fillStyle = '#cbd5e1';
         ctx.font = '20px sans-serif';
-        ctx.fillText('PAC & NaOCl (Pretreatment)', baseW / 2, 156);
+        ctx.fillText(`PAC & NaOCl (Pretreatment) • Trend: ${RANGE_LABELS[reportRange]}`, baseW / 2, 156);
 
         let y = 225;
         const blocks = [
@@ -1650,7 +1808,7 @@
           y += 480;
         });
 
-        function drawMiniTrendCard(x, yTop, w, h, title, values, rate, strokeColor, fillColor) {
+        function drawMiniTrendCard(x, yTop, w, h, title, series, strokeColor, fillColor) {
           ctx.save();
           ctx.fillStyle = '#ffffff';
           ctx.strokeStyle = '#dbe3ee';
@@ -1661,11 +1819,11 @@
           ctx.fillStyle = '#0f172a';
           ctx.font = 'bold 22px sans-serif';
           ctx.textAlign = 'left';
-          ctx.fillText(title, x + 22, yTop + 36);
+          ctx.fillText(`${title} (${RANGE_LABELS[reportRange]})`, x + 22, yTop + 36);
 
-          const calc = computeChem(values, rate);
-          const nums = values.map(v => (isEmptyVal(v) || Number.isNaN(Number(v)) ? null : Number(v)));
-          const planSeries = calc.plans.map((p, i) => (calc.isUnload[i] && nums[i] !== null ? nums[i] : p));
+          const labels = series.labels || [];
+          const nums = series.nums || [];
+          const planSeries = series.planSeries || [];
           const validPts = [...nums, ...planSeries].filter(v => typeof v === 'number' && !Number.isNaN(v));
           const minV = validPts.length ? Math.min(...validPts) : 0;
           const maxV = validPts.length ? Math.max(...validPts) : 100;
@@ -1678,7 +1836,7 @@
           const plotW = w - padL - padR;
           const plotH = h - padT - padB;
 
-          const xAt = i => plotX + (times.length > 1 ? (i / (times.length - 1)) * plotW : plotW / 2);
+          const xAt = i => plotX + (labels.length > 1 ? (i / (labels.length - 1)) * plotW : plotW / 2);
           const yAt = v => plotY + (1 - (v - minV) / span) * plotH;
 
           ctx.strokeStyle = '#e2e8f0';
@@ -1700,12 +1858,17 @@
 
           ctx.textAlign = 'center';
           ctx.fillStyle = '#475569';
-          ctx.font = '16px sans-serif';
-          times.forEach((t, i) => ctx.fillText(t, xAt(i), plotY + plotH + 28));
+          ctx.font = '15px sans-serif';
+          const step = Math.max(1, Math.ceil(labels.length / 5));
+          labels.forEach((t, i) => {
+            if (i % step === 0 || i === labels.length - 1) {
+              ctx.fillText(t, xAt(i), plotY + plotH + 28);
+            }
+          });
 
           const actualPts = [];
           nums.forEach((v, i) => {
-            if (v !== null) actualPts.push({ x: xAt(i), y: yAt(v), i, v });
+            if (typeof v === 'number') actualPts.push({ x: xAt(i), y: yAt(v), i, v });
           });
 
           if (actualPts.length >= 2) {
@@ -1744,7 +1907,7 @@
             ctx.stroke();
 
             actualPts.forEach(p => {
-              if (calc.isUnload[p.i]) {
+              if (series.isUnload && series.isUnload[p.i]) {
                 ctx.beginPath();
                 ctx.moveTo(p.x, p.y - 11);
                 ctx.lineTo(p.x + 10, p.y + 8);
@@ -1773,8 +1936,8 @@
         const chartW = (baseW - 120 - chartGap) / 2;
         const chartY = y + 8;
         const chartH = 380;
-        drawMiniTrendCard(60, chartY, chartW, chartH, 'PAC Trend (L)', pacVals, entry.rates.pac, '#16a34a', '#dcfce7');
-        drawMiniTrendCard(60 + chartW + chartGap, chartY, chartW, chartH, 'NaOCl Trend (L)', naoVals, entry.rates.nao, '#0284c7', '#e0f2fe');
+        drawMiniTrendCard(60, chartY, chartW, chartH, 'PAC Trend (L)', buildTrendSeries('pac', reportRange), '#16a34a', '#dcfce7');
+        drawMiniTrendCard(60 + chartW + chartGap, chartY, chartW, chartH, 'NaOCl Trend (L)', buildTrendSeries('nao', reportRange), '#0284c7', '#e0f2fe');
 
         function drawMiniSummaryCard(x, yTop, w, h, title, calc, actualColor, planColor) {
           const isOver = calc.totalCons > calc.totalPlan;
@@ -1881,6 +2044,7 @@
       }
 
       async function openShareModal() {
+        const rangeEl = document.getElementById('reportChartRange');
         const scaleEl = document.getElementById('exportScale');
         const fmtEl = document.getElementById('exportFormat');
         const qEl = document.getElementById('exportQuality');
@@ -1888,6 +2052,10 @@
         const qRow = document.getElementById('qualityRow');
         const modal = document.getElementById('shareModal');
 
+        state.prefs.reportRange = 'shift';
+        savePrefs();
+
+        if (rangeEl) rangeEl.value = 'shift';
         if (scaleEl) scaleEl.value = String(state.prefs.scale);
         if (fmtEl) fmtEl.value = state.prefs.format;
         if (qEl) qEl.value = String(state.prefs.quality);
@@ -1951,6 +2119,13 @@
 
       ['sheetUrlInput', 'sheetTokenInput', 'sheetByInput'].forEach(id => {
         on(id, 'input', e => { e.target.dataset.touched = '1'; });
+      });
+
+      document.querySelectorAll('#trendRangeBar .range-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.trendRange = normalizeRange(btn.dataset.range);
+          renderAll();
+        });
       });
 
       on('saveSyncConfigBtn', 'click', saveSyncConfig);
@@ -2094,17 +2269,23 @@
         if (sm) sm.classList.remove('open');
       });
 
+      on('reportChartRange', 'change', e => {
+        state.prefs.reportRange = normalizeRange(e.target.value);
+        savePrefs();
+        scheduleRegenPreview(0);
+      });
+
       on('exportFormat', 'change', e => {
         state.prefs.format = e.target.value;
         const qRow = document.getElementById('qualityRow');
         if (qRow) qRow.style.display = state.prefs.format === 'jpeg' ? 'block' : 'none';
-        try { localStorage.setItem(PREFS_KEY, JSON.stringify(state.prefs)); } catch (_) {}
+        savePrefs();
         scheduleRegenPreview(0);
       });
 
       on('exportScale', 'change', e => {
         state.prefs.scale = Number(e.target.value) || 5;
-        try { localStorage.setItem(PREFS_KEY, JSON.stringify(state.prefs)); } catch (_) {}
+        savePrefs();
         scheduleRegenPreview(0);
       });
 
@@ -2112,7 +2293,7 @@
         state.prefs.quality = Number(e.target.value) || 92;
         const qVal = document.getElementById('qualityVal');
         if (qVal) qVal.textContent = `${state.prefs.quality}%`;
-        try { localStorage.setItem(PREFS_KEY, JSON.stringify(state.prefs)); } catch (_) {}
+        savePrefs();
         scheduleRegenPreview(220);
       });
 
