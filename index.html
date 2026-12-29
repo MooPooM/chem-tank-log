@@ -882,6 +882,28 @@
         return `${d || ''}/${m || ''}/${String(y || '').slice(-2)}`;
       }
 
+      function pickNonOverlappingTickIndices(labels, xAt, minGapPx) {
+        const n = labels.length;
+        if (n <= 1) return n === 1 ? [0] : [];
+        const chosen = [0];
+        let lastX = xAt(0);
+
+        for (let i = 1; i < n - 1; i++) {
+          const x = xAt(i);
+          const distToEnd = xAt(n - 1) - x;
+          if (x - lastX >= minGapPx && distToEnd >= minGapPx * 0.85) {
+            chosen.push(i);
+            lastX = x;
+          }
+        }
+
+        if (xAt(n - 1) - lastX < minGapPx * 0.75 && chosen.length > 1) {
+          chosen.pop();
+        }
+        chosen.push(n - 1);
+        return chosen;
+      }
+
       function createEmptyShift(shiftKey) {
         const times = (SHIFTS[shiftKey] || SHIFTS.morning).times;
         return {
@@ -1589,7 +1611,7 @@
           const maxV = validPts.length ? Math.max(...validPts) : 100;
           const span = Math.max(1, maxV - minV);
 
-          const padL = 48, padR = 18, padT = 18, padB = 56;
+          const padL = 48, padR = 18, padT = 18, padB = 62;
           const plotW = w - padL - padR;
           const plotH = h - padT - padB;
 
@@ -1637,21 +1659,20 @@
           ctx.fillText(String(Math.round(maxV)), padL - 6, padT + 4);
           ctx.fillText(String(Math.round(minV)), padL - 6, padT + plotH);
 
-          const step = Math.max(1, Math.ceil(labels.length / 8));
-          labels.forEach((t, i) => {
-            if (i % step === 0 || i === labels.length - 1) {
-              const x = xAt(i);
-              const y = padT + plotH + 10;
-              ctx.save();
-              ctx.translate(x, y);
-              ctx.rotate(-Math.PI / 4);
-              ctx.textAlign = 'right';
-              ctx.textBaseline = 'middle';
-              ctx.fillStyle = '#334155';
-              ctx.font = '10.5px sans-serif';
-              ctx.fillText(t, 0, 0);
-              ctx.restore();
-            }
+          const tickIndices = pickNonOverlappingTickIndices(labels, xAt, 42);
+          tickIndices.forEach(i => {
+            const t = labels[i];
+            const x = xAt(i);
+            const y = padT + plotH + 10;
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(-Math.PI / 4);
+            ctx.textAlign = 'right';
+            ctx.textBaseline = 'middle';
+            ctx.fillStyle = '#334155';
+            ctx.font = '10.5px sans-serif';
+            ctx.fillText(t, 0, 0);
+            ctx.restore();
           });
         } catch (err) {
           console.error('drawTrendCanvas error:', err);
@@ -1801,7 +1822,7 @@
         const reportRange = normalizeRange(state.prefs.reportRange);
         const scale = state.prefs.scale;
         const baseW = 1200;
-        const baseH = 2110;
+        const baseH = 2130;
 
         const canvas = document.createElement('canvas');
         canvas.width = baseW * scale;
@@ -1892,7 +1913,7 @@
           const span = Math.max(1, maxV - minV);
           const midV = minV + span / 2;
 
-          const padL = 74, padR = 30, padT = 62, padB = 92;
+          const padL = 74, padR = 30, padT = 62, padB = 102;
           const plotX = x + padL;
           const plotY = yTop + padT;
           const plotW = w - padL - padR;
@@ -1918,21 +1939,20 @@
             ctx.fillText(String(Math.round(g.val)), plotX - 10, g.yy + 5);
           });
 
-          const step = Math.max(1, Math.ceil(labels.length / 7));
-          labels.forEach((t, i) => {
-            if (i % step === 0 || i === labels.length - 1) {
-              const lx = xAt(i);
-              const ly = plotY + plotH + 14;
-              ctx.save();
-              ctx.translate(lx, ly);
-              ctx.rotate(-Math.PI / 4);
-              ctx.textAlign = 'right';
-              ctx.textBaseline = 'middle';
-              ctx.fillStyle = '#334155';
-              ctx.font = '14px sans-serif';
-              ctx.fillText(t, 0, 0);
-              ctx.restore();
-            }
+          const tickIndices = pickNonOverlappingTickIndices(labels, xAt, 68);
+          tickIndices.forEach(i => {
+            const t = labels[i];
+            const lx = xAt(i);
+            const ly = plotY + plotH + 16;
+            ctx.save();
+            ctx.translate(lx, ly);
+            ctx.rotate(-Math.PI / 4);
+            ctx.textAlign = 'right';
+            ctx.textBaseline = 'middle';
+            ctx.fillStyle = '#334155';
+            ctx.font = '14px sans-serif';
+            ctx.fillText(t, 0, 0);
+            ctx.restore();
           });
 
           const actualPts = [];
@@ -2056,7 +2076,7 @@
         drawMiniSummaryCard(60 + cardW + chartGap, sumY, cardW, sumH, 'NaOCl Summary (per Shift)', naoCalcSum, '#0ea5e9', '#cbd5e1');
 
         const chartY = sumY + sumH + 28;
-        const chartH = 445;
+        const chartH = 465;
         const trendSuffix = reportRange === 'shift' ? ' (per Shift)' : ` (${RANGE_LABELS[reportRange]})`;
         drawMiniTrendCard(60, chartY, cardW, chartH, `PAC Trend (L)${trendSuffix}`, buildTrendSeries('pac', reportRange), '#16a34a', '#dcfce7');
         drawMiniTrendCard(60 + cardW + chartGap, chartY, cardW, chartH, `NaOCl Trend (L)${trendSuffix}`, buildTrendSeries('nao', reportRange), '#0284c7', '#e0f2fe');
