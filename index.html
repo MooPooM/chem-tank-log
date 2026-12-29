@@ -1858,7 +1858,7 @@
           ctx.fillStyle = '#0f172a';
           ctx.font = 'bold 22px sans-serif';
           ctx.textAlign = 'left';
-          ctx.fillText(`${title} (${RANGE_LABELS[reportRange]})`, x + 22, yTop + 36);
+          ctx.fillText(title, x + 22, yTop + 36);
 
           const labels = series.labels || [];
           const nums = series.nums || [];
@@ -2039,7 +2039,6 @@
           ctx.restore();
         }
 
-        // แถวบน: PAC Summary & NaOCl Summary
         const sumY = y + 8;
         const sumH = 330;
         const pacCalcSum = computeChem(pacVals, entry.rates.pac);
@@ -2047,11 +2046,11 @@
         drawMiniSummaryCard(60, sumY, cardW, sumH, 'PAC Summary (per Shift)', pacCalcSum, '#22c55e', '#94a3b8');
         drawMiniSummaryCard(60 + cardW + chartGap, sumY, cardW, sumH, 'NaOCl Summary (per Shift)', naoCalcSum, '#0ea5e9', '#cbd5e1');
 
-        // แถวล่าง: PAC Trend & NaOCl Trend
         const chartY = sumY + sumH + 28;
         const chartH = 380;
-        drawMiniTrendCard(60, chartY, cardW, chartH, 'PAC Trend (L)', buildTrendSeries('pac', reportRange), '#16a34a', '#dcfce7');
-        drawMiniTrendCard(60 + cardW + chartGap, chartY, cardW, chartH, 'NaOCl Trend (L)', buildTrendSeries('nao', reportRange), '#0284c7', '#e0f2fe');
+        const trendSuffix = reportRange === 'shift' ? ' (per Shift)' : ` (${RANGE_LABELS[reportRange]})`;
+        drawMiniTrendCard(60, chartY, cardW, chartH, `PAC Trend (L)${trendSuffix}`, buildTrendSeries('pac', reportRange), '#16a34a', '#dcfce7');
+        drawMiniTrendCard(60 + cardW + chartGap, chartY, cardW, chartH, `NaOCl Trend (L)${trendSuffix}`, buildTrendSeries('nao', reportRange), '#0284c7', '#e0f2fe');
 
         ctx.fillStyle = '#64748b';
         ctx.font = '18px sans-serif';
