@@ -661,12 +661,12 @@
     <section class="panel" id="panel-summary">
       <div class="summary-grid">
         <div class="card">
-          <h3>PAC Summary</h3>
+          <h3>PAC Summary (per Shift)</h3>
           <canvas class="chart-box" id="pacSummaryCanvas"></canvas>
           <div id="pacSummaryText" class="hint"></div>
         </div>
         <div class="card">
-          <h3>NaOCl Summary</h3>
+          <h3>NaOCl Summary (per Shift)</h3>
           <canvas class="chart-box" id="naoSummaryCanvas"></canvas>
           <div id="naoSummaryText" class="hint"></div>
         </div>
@@ -1376,7 +1376,7 @@
               ['morning', 'night'].forEach(sh => {
                 if (dayObj[sh] && typeof dayObj[sh] === 'object') {
                   const k = shiftKeyOf(dateKey, sh);
-                  if (state.queue[k]) return; // กันทับข้อมูลที่ยังรอส่งในคิว
+                  if (state.queue[k]) return;
                   state.store[dateKey][sh] = dayObj[sh];
                   state.syncMeta[k] = nowHHMM();
                   count++;
@@ -1705,8 +1705,8 @@
         const naoVals = getEffectiveChemValues(state.date, state.shift, 'nao').vals;
         const pacCalc = computeChem(pacVals, entry.rates.pac);
         const naoCalc = computeChem(naoVals, entry.rates.nao);
-        drawSingleSummaryCanvas('pacSummaryCanvas', 'pacSummaryText', 'PAC', pacCalc, '#22c55e', '#94a3b8');
-        drawSingleSummaryCanvas('naoSummaryCanvas', 'naoSummaryText', 'NaOCl', naoCalc, '#0ea5e9', '#cbd5e1');
+        drawSingleSummaryCanvas('pacSummaryCanvas', 'pacSummaryText', 'PAC (per Shift)', pacCalc, '#22c55e', '#94a3b8');
+        drawSingleSummaryCanvas('naoSummaryCanvas', 'naoSummaryText', 'NaOCl (per Shift)', naoCalc, '#0ea5e9', '#cbd5e1');
       }
 
       function renderTrendRangeUI() {
@@ -1972,11 +1972,7 @@
         }
 
         const chartGap = 32;
-        const chartW = (baseW - 120 - chartGap) / 2;
-        const chartY = y + 8;
-        const chartH = 380;
-        drawMiniTrendCard(60, chartY, chartW, chartH, 'PAC Trend (L)', buildTrendSeries('pac', reportRange), '#16a34a', '#dcfce7');
-        drawMiniTrendCard(60 + chartW + chartGap, chartY, chartW, chartH, 'NaOCl Trend (L)', buildTrendSeries('nao', reportRange), '#0284c7', '#e0f2fe');
+        const cardW = (baseW - 120 - chartGap) / 2;
 
         function drawMiniSummaryCard(x, yTop, w, h, title, calc, actualColor, planColor) {
           const isOver = calc.totalCons > calc.totalPlan;
@@ -2043,12 +2039,19 @@
           ctx.restore();
         }
 
-        const sumY = chartY + chartH + 28;
+        // แถวบน: PAC Summary & NaOCl Summary
+        const sumY = y + 8;
         const sumH = 330;
         const pacCalcSum = computeChem(pacVals, entry.rates.pac);
         const naoCalcSum = computeChem(naoVals, entry.rates.nao);
-        drawMiniSummaryCard(60, sumY, chartW, sumH, 'PAC Summary (L)', pacCalcSum, '#22c55e', '#94a3b8');
-        drawMiniSummaryCard(60 + chartW + chartGap, sumY, chartW, sumH, 'NaOCl Summary (L)', naoCalcSum, '#0ea5e9', '#cbd5e1');
+        drawMiniSummaryCard(60, sumY, cardW, sumH, 'PAC Summary (per Shift)', pacCalcSum, '#22c55e', '#94a3b8');
+        drawMiniSummaryCard(60 + cardW + chartGap, sumY, cardW, sumH, 'NaOCl Summary (per Shift)', naoCalcSum, '#0ea5e9', '#cbd5e1');
+
+        // แถวล่าง: PAC Trend & NaOCl Trend
+        const chartY = sumY + sumH + 28;
+        const chartH = 380;
+        drawMiniTrendCard(60, chartY, cardW, chartH, 'PAC Trend (L)', buildTrendSeries('pac', reportRange), '#16a34a', '#dcfce7');
+        drawMiniTrendCard(60 + cardW + chartGap, chartY, cardW, chartH, 'NaOCl Trend (L)', buildTrendSeries('nao', reportRange), '#0284c7', '#e0f2fe');
 
         ctx.fillStyle = '#64748b';
         ctx.font = '18px sans-serif';
