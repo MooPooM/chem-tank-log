@@ -882,26 +882,35 @@
         return `${d || ''}/${m || ''}/${String(y || '').slice(-2)}`;
       }
 
-      function pickNonOverlappingTickIndices(labels, xAt, minGapPx) {
-        const n = labels.length;
-        if (n <= 1) return n === 1 ? [0] : [];
-        const chosen = [0];
-        let lastX = xAt(0);
+      function buildCalendarTicks(startDateIso, spanDays, plotX, plotW, minGapPx) {
+        const stepDays = spanDays <= 7 ? 1 : (spanDays <= 30 ? 5 : 15);
+        const indices = [];
 
-        for (let i = 1; i < n - 1; i++) {
-          const x = xAt(i);
-          const distToEnd = xAt(n - 1) - x;
-          if (x - lastX >= minGapPx && distToEnd >= minGapPx * 0.85) {
-            chosen.push(i);
-            lastX = x;
+        for (let d = 0; d < spanDays; d += stepDays) {
+          indices.push(d);
+        }
+
+        const lastIdx = spanDays - 1;
+        if (lastIdx > 0) {
+          const prevIdx = indices[indices.length - 1];
+          const xPrev = plotX + (prevIdx / lastIdx) * plotW;
+          const xLast = plotX + plotW;
+          if (xLast - xPrev < minGapPx && indices.length > 1) {
+            indices.pop();
+          }
+          if (indices[indices.length - 1] !== lastIdx) {
+            indices.push(lastIdx);
           }
         }
 
-        if (xAt(n - 1) - lastX < minGapPx * 0.75 && chosen.length > 1) {
-          chosen.pop();
-        }
-        chosen.push(n - 1);
-        return chosen;
+        return indices.map(d => {
+          const iso = addDaysISO(startDateIso, d);
+          return {
+            dayOffset: d,
+            x: plotX + (spanDays > 1 ? (d / (spanDays - 1)) * plotW : plotW / 2),
+            label: formatDDMMYY(iso)
+          };
+        });
       }
 
       function createEmptyShift(shiftKey) {
@@ -1096,7 +1105,10 @@
           const shortDate = formatDDMMYY(state.date);
           return {
             mode,
+            startDate: state.date,
+            spanDays: times.length,
             labels: times.map(t => `${shortDate} ${t}`),
+            dayOffsets: times.map((_, i) => i),
             nums,
             planSeries,
             isUnload: calc.isUnload,
@@ -1110,6 +1122,7 @@
         const shiftOrder = ['morning', 'night'];
 
         const labels = [];
+        const dayOffsets = [];
         const nums = [];
         const planSeries = [];
         const isUnload = [];
@@ -1117,7 +1130,7 @@
         for (let d = 0; d < spanDays; d++) {
           const dateKey = addDaysISO(startDate, d);
           const shortDate = formatDDMMYY(dateKey);
-          shiftOrder.forEach(sh => {
+          shiftOrder.forEach((sh, shIdx) => {
             const dayObj = state.store[dateKey];
             const shObj = dayObj && dayObj[sh];
             if (!shObj) return;
@@ -1129,6 +1142,7 @@
               if (!isEmptyVal(eff[i]) && !Number.isNaN(Number(eff[i]))) {
                 const v = Number(eff[i]);
                 labels.push(shortDate);
+                dayOffsets.push(d + (shIdx === 0 ? 0.25 : 0.75));
                 nums.push(v);
                 planSeries.push(calc.plans[i] !== null ? calc.plans[i] : v);
                 isUnload.push(!!calc.isUnload[i]);
@@ -1140,7 +1154,10 @@
 
         return {
           mode,
+          startDate,
+          spanDays,
           labels,
+          dayOffsets,
           nums,
           planSeries,
           isUnload,
@@ -1604,6 +1621,8 @@
           ctx.clearRect(0, 0, w, h);
 
           const labels = series.labels || [];
+          const dayOffsets = series.dayOffsets || [];
+          const spanDays = Math.max(1, series.spanDays || labels.length || 1);
           const nums = series.nums || [];
           const planSeries = series.planSeries || [];
           const validPts = [...nums, ...planSeries].filter(v => typeof v === 'number' && !Number.isNaN(v));
@@ -1615,7 +1634,13 @@
           const plotW = w - padL - padR;
           const plotH = h - padT - padB;
 
-          const xAt = i => padL + (labels.length > 1 ? (i / (labels.length - 1)) * plotW : plotW / 2);
+          const xAt = i => {
+            if (series.mode === 'shift') {
+              return padL + (labels.length > 1 ? (i / (labels.length - 1)) * plotW : plotW / 2);
+            }
+            const off = typeof dayOffsets[i] === 'number' ? dayOffsets[i] : i;
+            return padL + (spanDays > 1 ? (off / (spanDays - 1)) * plotW : plotW / 2);
+          };
           const yAt = v => padT + (1 - (v - minV) / span) * plotH;
 
           ctx.strokeStyle = '#e2e8f0';
@@ -1659,21 +1684,38 @@
           ctx.fillText(String(Math.round(maxV)), padL - 6, padT + 4);
           ctx.fillText(String(Math.round(minV)), padL - 6, padT + plotH);
 
-          const tickIndices = pickNonOverlappingTickIndices(labels, xAt, 42);
-          tickIndices.forEach(i => {
-            const t = labels[i];
-            const x = xAt(i);
-            const y = padT + plotH + 10;
-            ctx.save();
-            ctx.translate(x, y);
-            ctx.rotate(-Math.PI / 4);
-            ctx.textAlign = 'right';
-            ctx.textBaseline = 'middle';
-            ctx.fillStyle = '#334155';
-            ctx.font = '10.5px sans-serif';
-            ctx.fillText(t, 0, 0);
-            ctx.restore();
-          });
+          if (series.mode === 'shift') {
+            const step = Math.max(1, Math.ceil(labels.length / 4));
+            labels.forEach((t, i) => {
+              if (i % step === 0 || i === labels.length - 1) {
+                const x = xAt(i);
+                const y = padT + plotH + 10;
+                ctx.save();
+                ctx.translate(x, y);
+                ctx.rotate(-Math.PI / 4);
+                ctx.textAlign = 'right';
+                ctx.textBaseline = 'middle';
+                ctx.fillStyle = '#334155';
+                ctx.font = '10.5px sans-serif';
+                ctx.fillText(t, 0, 0);
+                ctx.restore();
+              }
+            });
+          } else {
+            const ticks = buildCalendarTicks(series.startDate, spanDays, padL, plotW, 40);
+            ticks.forEach(tk => {
+              const y = padT + plotH + 10;
+              ctx.save();
+              ctx.translate(tk.x, y);
+              ctx.rotate(-Math.PI / 4);
+              ctx.textAlign = 'right';
+              ctx.textBaseline = 'middle';
+              ctx.fillStyle = '#334155';
+              ctx.font = '10.5px sans-serif';
+              ctx.fillText(tk.label, 0, 0);
+              ctx.restore();
+            });
+          }
         } catch (err) {
           console.error('drawTrendCanvas error:', err);
         }
@@ -1905,6 +1947,8 @@
           ctx.fillText(title, x + 22, yTop + 36);
 
           const labels = series.labels || [];
+          const dayOffsets = series.dayOffsets || [];
+          const spanDays = Math.max(1, series.spanDays || labels.length || 1);
           const nums = series.nums || [];
           const planSeries = series.planSeries || [];
           const validPts = [...nums, ...planSeries].filter(v => typeof v === 'number' && !Number.isNaN(v));
@@ -1919,7 +1963,13 @@
           const plotW = w - padL - padR;
           const plotH = h - padT - padB;
 
-          const xAt = i => plotX + (labels.length > 1 ? (i / (labels.length - 1)) * plotW : plotW / 2);
+          const xAt = i => {
+            if (series.mode === 'shift') {
+              return plotX + (labels.length > 1 ? (i / (labels.length - 1)) * plotW : plotW / 2);
+            }
+            const off = typeof dayOffsets[i] === 'number' ? dayOffsets[i] : i;
+            return plotX + (spanDays > 1 ? (off / (spanDays - 1)) * plotW : plotW / 2);
+          };
           const yAt = v => plotY + (1 - (v - minV) / span) * plotH;
 
           ctx.strokeStyle = '#e2e8f0';
@@ -1939,21 +1989,38 @@
             ctx.fillText(String(Math.round(g.val)), plotX - 10, g.yy + 5);
           });
 
-          const tickIndices = pickNonOverlappingTickIndices(labels, xAt, 68);
-          tickIndices.forEach(i => {
-            const t = labels[i];
-            const lx = xAt(i);
-            const ly = plotY + plotH + 16;
-            ctx.save();
-            ctx.translate(lx, ly);
-            ctx.rotate(-Math.PI / 4);
-            ctx.textAlign = 'right';
-            ctx.textBaseline = 'middle';
-            ctx.fillStyle = '#334155';
-            ctx.font = '14px sans-serif';
-            ctx.fillText(t, 0, 0);
-            ctx.restore();
-          });
+          if (series.mode === 'shift') {
+            const step = Math.max(1, Math.ceil(labels.length / 4));
+            labels.forEach((t, i) => {
+              if (i % step === 0 || i === labels.length - 1) {
+                const lx = xAt(i);
+                const ly = plotY + plotH + 16;
+                ctx.save();
+                ctx.translate(lx, ly);
+                ctx.rotate(-Math.PI / 4);
+                ctx.textAlign = 'right';
+                ctx.textBaseline = 'middle';
+                ctx.fillStyle = '#334155';
+                ctx.font = '14px sans-serif';
+                ctx.fillText(t, 0, 0);
+                ctx.restore();
+              }
+            });
+          } else {
+            const ticks = buildCalendarTicks(series.startDate, spanDays, plotX, plotW, 64);
+            ticks.forEach(tk => {
+              const ly = plotY + plotH + 16;
+              ctx.save();
+              ctx.translate(tk.x, ly);
+              ctx.rotate(-Math.PI / 4);
+              ctx.textAlign = 'right';
+              ctx.textBaseline = 'middle';
+              ctx.fillStyle = '#334155';
+              ctx.font = '14px sans-serif';
+              ctx.fillText(tk.label, 0, 0);
+              ctx.restore();
+            });
+          }
 
           const actualPts = [];
           nums.forEach((v, i) => {
