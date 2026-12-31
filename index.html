@@ -246,7 +246,46 @@
 
     .tab-btn.active { background: #e8eefc; color: var(--navy); }
 
-    .panel { display: none; flex-direction: column; gap: 10px; }
+    /* Sub-tabs for PAC / NaOCl in Daily Log */
+    .chem-subtabs {
+      display: grid;
+      grid-template-columns: 1fr 1.25fr;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 4px;
+      gap: 4px;
+    }
+
+    .chem-subtab-btn {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-weight: 800;
+      font-size: 12.5px;
+      padding: 9px 6px;
+      border-radius: 9px;
+      cursor: pointer;
+      touch-action: manipulation;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      transition: all 0.15s ease;
+    }
+
+    .chem-subtab-btn[data-chem="pac"].active {
+      background: var(--pac-green);
+      color: #fff;
+      box-shadow: 0 2px 6px rgba(34, 197, 94, 0.3);
+    }
+
+    .chem-subtab-btn[data-chem="nao"].active {
+      background: var(--nao-blue);
+      color: #fff;
+      box-shadow: 0 2px 6px rgba(14, 165, 233, 0.3);
+    }
+
+    .panel { display: none; flex-direction: column; gap: 8px; }
     .panel.active { display: flex; }
 
     .range-bar {
@@ -282,35 +321,35 @@
       -webkit-overflow-scrolling: touch;
       display: flex;
       flex-direction: column;
-      gap: 10px;
-      padding-bottom: 126px;
+      gap: 8px;
+      padding-bottom: 122px;
     }
 
     .note-card {
       background: var(--card);
       border: 1px solid var(--line);
       border-radius: 14px;
-      padding: 12px;
+      padding: 10px 12px;
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 6px;
       box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
     }
 
     .note-card h3 {
       margin: 0;
-      font-size: 14.5px;
+      font-size: 13.5px;
       color: var(--navy);
     }
 
     .note-textarea {
       width: 100%;
-      min-height: 88px;
+      min-height: 58px;
       border: 1px solid #cbd5e1;
       border-radius: 10px;
-      padding: 10px 12px;
+      padding: 8px 10px;
       font-size: 14px;
-      line-height: 1.45;
+      line-height: 1.4;
       color: var(--text);
       background: #fff;
       font-family: inherit;
@@ -328,7 +367,7 @@
       justify-content: space-between;
       align-items: center;
       gap: 8px;
-      font-size: 11.5px;
+      font-size: 11px;
       color: var(--muted);
     }
 
@@ -342,8 +381,8 @@
       z-index: 40;
       display: none;
       flex-direction: column;
-      gap: 8px;
-      padding: 10px 10px calc(10px + env(safe-area-inset-bottom));
+      gap: 7px;
+      padding: 8px 10px calc(10px + env(safe-area-inset-bottom));
       background: linear-gradient(180deg, rgba(238, 242, 247, 0) 0%, rgba(238, 242, 247, 0.94) 22%, var(--bg) 42%);
       backdrop-filter: blur(6px);
       -webkit-backdrop-filter: blur(6px);
@@ -369,7 +408,7 @@
       font-size: 13px;
     }
 
-    .chem-banner > div { padding: 9px 10px; display: flex; align-items: center; }
+    .chem-banner > div { padding: 8px 10px; display: flex; align-items: center; }
     .chem-banner .name-pac { background: var(--pac-orange); justify-content: center; }
     .chem-banner .rate-pac { background: var(--pac-green); justify-content: flex-end; font-size: 12.5px; }
     .chem-banner .name-nao { background: var(--pac-orange); justify-content: center; font-size: 12px; text-align: center; }
@@ -383,7 +422,7 @@
 
     .chem-table th,
     .chem-table td {
-      padding: 7px 4px;
+      padding: 6px 4px;
       border-bottom: 1px solid #eef2f7;
       text-align: center;
       vertical-align: middle;
@@ -469,7 +508,7 @@
       justify-content: space-between;
       align-items: center;
       gap: 8px;
-      padding: 9px 12px;
+      padding: 8px 12px;
       font-size: 12px;
       flex-wrap: wrap;
     }
@@ -493,7 +532,7 @@
     .btn {
       border: 0;
       border-radius: 12px;
-      padding: 12px 14px;
+      padding: 11px 14px;
       font-size: 14px;
       font-weight: 700;
       cursor: pointer;
@@ -685,7 +724,7 @@
 </head>
 <body>
   <div class="app-shell">
-    <!-- Hero Header Card (5-Line Layout) -->
+    <!-- Hero Header Card -->
     <header class="hero-card">
       <h1 class="hero-title">Chemical Tank Level &amp; Consumption Monitoring</h1>
       <div class="hero-sub">PAC &amp; NaOCl (Pretreatment) • 2-Shift Monitoring</div>
@@ -729,8 +768,14 @@
 
     <!-- Tab 1: Daily Log -->
     <section class="panel active" id="panel-daily">
+      <!-- 2 Sub-tabs for PAC / NaOCl -->
+      <div class="chem-subtabs" role="tablist" aria-label="เลือกชนิดสารเคมี">
+        <button type="button" class="chem-subtab-btn active" data-chem="pac">PAC</button>
+        <button type="button" class="chem-subtab-btn" data-chem="nao">NaOCl (Pretreatment)</button>
+      </div>
+
       <div class="daily-scroll-pane">
-        <div id="dailyTablesContainer" style="display:flex;flex-direction:column;gap:10px;"></div>
+        <div id="dailyTablesContainer" style="display:flex;flex-direction:column;gap:8px;"></div>
         <div class="note-card" id="shiftNoteCard">
           <h3>หมายเหตุ</h3>
           <textarea
@@ -1113,6 +1158,7 @@
 
         return {
           store, date, shift, tab: 'daily',
+          activeChem: 'pac',
           trendRange: 'shift',
           prefs: { scale, format, quality, reportRange },
           sync, queue, syncMeta,
@@ -1643,84 +1689,85 @@
           const entry = ensureShiftData(state.date, state.shift);
           const times = (SHIFTS[state.shift] || SHIFTS.morning).times;
 
-          const configs = [
+          const allConfigs = [
             { key: 'pac', label: 'PAC', rate: entry.rates.pac, bannerName: 'name-pac', bannerRate: 'rate-pac', thClass: 'pac-th', ftClass: 'pac-ft' },
             { key: 'nao', label: 'NaOCl (Pretreatment)', rate: entry.rates.nao, bannerName: 'name-nao', bannerRate: 'rate-nao', thClass: 'nao-th', ftClass: 'nao-ft' }
           ];
 
-          container.innerHTML = configs.map(cfg => {
-            const { vals, inherited } = getEffectiveChemValues(state.date, state.shift, cfg.key);
-            const calc = computeChem(vals, cfg.rate);
-            const lph = (cfg.rate / 4).toFixed(1).replace(/\.0$/, '');
-            const hasAny = vals.some(v => !isEmptyVal(v));
-            const diff = calc.totalCons - calc.totalPlan;
-            const diffPct = calc.totalPlan > 0 ? ((diff / calc.totalPlan) * 100).toFixed(1) : '0.0';
+          // แสดงเฉพาะสารเคมีที่เลือกจากแท็บย่อย
+          const activeCfg = allConfigs.find(c => c.key === state.activeChem) || allConfigs[0];
 
-            const rowsHtml = times.map((t, idx) => {
-              const rawVal = vals[idx];
-              const isInherited = !!inherited[idx];
-              const isSaved = !isEmptyVal(entry[cfg.key][idx]);
-              const cls = isInherited ? 'inherited-val' : (isSaved ? 'saved-val' : '');
-              const titleAttr = isInherited ? ' title="ดึงอัตโนมัติจากกะก่อนหน้า (แก้และบันทึกได้)"' : '';
-              const planDisplay = calc.plans[idx] === null ? '—' : calc.plans[idx];
-              let consHtml = '—';
-              if (calc.isUnload[idx]) {
-                consHtml = '<span class="unload-badge">Unloading</span>';
-              } else if (typeof calc.cons[idx] === 'number') {
-                const isOver = calc.cons[idx] > cfg.rate;
-                consHtml = `<span class="cons-val${isOver ? ' over-plan' : ''}">${calc.cons[idx]}</span>`;
-              }
+          const { vals, inherited } = getEffectiveChemValues(state.date, state.shift, activeCfg.key);
+          const calc = computeChem(vals, activeCfg.rate);
+          const lph = (activeCfg.rate / 4).toFixed(1).replace(/\.0$/, '');
+          const hasAny = vals.some(v => !isEmptyVal(v));
+          const diff = calc.totalCons - calc.totalPlan;
+          const diffPct = calc.totalPlan > 0 ? ((diff / calc.totalPlan) * 100).toFixed(1) : '0.0';
 
-              return `
-                <tr>
-                  <td><strong>${t}</strong></td>
-                  <td>${planDisplay}</td>
-                  <td>
-                    <div class="actual-control">
-                      <button type="button" class="step-btn" data-chem="${cfg.key}" data-idx="${idx}" data-delta="-1">−</button>
-                      <input type="number" inputmode="numeric" class="actual-input ${cls}" data-chem="${cfg.key}" data-idx="${idx}" value="${rawVal}" placeholder="—"${titleAttr} />
-                      <button type="button" class="step-btn" data-chem="${cfg.key}" data-idx="${idx}" data-delta="1">+</button>
-                    </div>
-                  </td>
-                  <td>${consHtml}</td>
-                </tr>
-              `;
-            }).join('');
+          const rowsHtml = times.map((t, idx) => {
+            const rawVal = vals[idx];
+            const isInherited = !!inherited[idx];
+            const isSaved = !isEmptyVal(entry[activeCfg.key][idx]);
+            const cls = isInherited ? 'inherited-val' : (isSaved ? 'saved-val' : '');
+            const titleAttr = isInherited ? ' title="ดึงอัตโนมัติจากกะก่อนหน้า (แก้และบันทึกได้)"' : '';
+            const planDisplay = calc.plans[idx] === null ? '—' : calc.plans[idx];
+            let consHtml = '—';
+            if (calc.isUnload[idx]) {
+              consHtml = '<span class="unload-badge">Unloading</span>';
+            } else if (typeof calc.cons[idx] === 'number') {
+              const isOver = calc.cons[idx] > activeCfg.rate;
+              consHtml = `<span class="cons-val${isOver ? ' over-plan' : ''}">${calc.cons[idx]}</span>`;
+            }
 
             return `
-              <div class="chem-card">
-                <div class="chem-banner">
-                  <div class="${cfg.bannerName}">${cfg.label}</div>
-                  <div class="${cfg.bannerRate}">${cfg.rate} L / 4 hr (${lph} LPH)</div>
-                </div>
-                <table class="chem-table">
-                  <colgroup>
-                    <col class="c-time" />
-                    <col class="c-plan" />
-                    <col class="c-actual" />
-                    <col class="c-cons" />
-                  </colgroup>
-                  <thead>
-                    <tr>
-                      <th class="${cfg.thClass}">Time</th>
-                      <th class="${cfg.thClass}">Plan</th>
-                      <th class="${cfg.thClass}">Actual</th>
-                      <th class="${cfg.thClass} col-cons">Consumption</th>
-                    </tr>
-                  </thead>
-                  <tbody>${rowsHtml}</tbody>
-                </table>
-                <div class="chem-footer ${cfg.ftClass}">
-                  <div>
-                    ใช้จริง: <strong>${hasAny ? calc.totalCons + ' L' : '—'}</strong> •
-                    แผน/กะ: <strong>${calc.totalPlan} L</strong> •
-                    ต่าง: <strong class="${hasAny && diff > 0 ? 'diff-over' : ''}">${hasAny ? (diff >= 0 ? '+' : '') + diff + ' L (' + diffPct + '%)' : '—'}</strong>
+              <tr>
+                <td><strong>${t}</strong></td>
+                <td>${planDisplay}</td>
+                <td>
+                  <div class="actual-control">
+                    <button type="button" class="step-btn" data-chem="${activeCfg.key}" data-idx="${idx}" data-delta="-1">−</button>
+                    <input type="number" inputmode="numeric" class="actual-input ${cls}" data-chem="${activeCfg.key}" data-idx="${idx}" value="${rawVal}" placeholder="—"${titleAttr} />
+                    <button type="button" class="step-btn" data-chem="${activeCfg.key}" data-idx="${idx}" data-delta="1">+</button>
                   </div>
-                  <span class="status-tag${hasAny && diff > 0 ? ' over-plan' : ''}">${hasAny ? (diff <= 0 ? 'อยู่ในแผน' : 'เกินแผน') : 'รอข้อมูล'}</span>
-                </div>
-              </div>
+                </td>
+                <td>${consHtml}</td>
+              </tr>
             `;
           }).join('');
+
+          container.innerHTML = `
+            <div class="chem-card">
+              <div class="chem-banner">
+                <div class="${activeCfg.bannerName}">${activeCfg.label}</div>
+                <div class="${activeCfg.bannerRate}">${activeCfg.rate} L / 4 hr (${lph} LPH)</div>
+              </div>
+              <table class="chem-table">
+                <colgroup>
+                  <col class="c-time" />
+                  <col class="c-plan" />
+                  <col class="c-actual" />
+                  <col class="c-cons" />
+                </colgroup>
+                <thead>
+                  <tr>
+                    <th class="${activeCfg.thClass}">Time</th>
+                    <th class="${activeCfg.thClass}">Plan</th>
+                    <th class="${activeCfg.thClass}">Actual</th>
+                    <th class="${activeCfg.thClass} col-cons">Consumption</th>
+                  </tr>
+                </thead>
+                <tbody>${rowsHtml}</tbody>
+              </table>
+              <div class="chem-footer ${activeCfg.ftClass}">
+                <div>
+                  ใช้จริง: <strong>${hasAny ? calc.totalCons + ' L' : '—'}</strong> •
+                  แผน/กะ: <strong>${calc.totalPlan} L</strong> •
+                  ต่าง: <strong class="${hasAny && diff > 0 ? 'diff-over' : ''}">${hasAny ? (diff >= 0 ? '+' : '') + diff + ' L (' + diffPct + '%)' : '—'}</strong>
+                </div>
+                <span class="status-tag${hasAny && diff > 0 ? ' over-plan' : ''}">${hasAny ? (diff <= 0 ? 'อยู่ในแผน' : 'เกินแผน') : 'รอข้อมูล'}</span>
+              </div>
+            </div>
+          `;
 
           container.querySelectorAll('.actual-input').forEach(inp => {
             inp.addEventListener('change', () => {
@@ -2009,6 +2056,10 @@
           });
           document.querySelectorAll('.panel').forEach(p => {
             p.classList.toggle('active', p.id === `panel-${state.tab}`);
+          });
+
+          document.querySelectorAll('.chem-subtab-btn').forEach(b => {
+            b.classList.toggle('active', b.dataset.chem === state.activeChem);
           });
 
           const entry = ensureShiftData(state.date, state.shift);
@@ -2517,6 +2568,13 @@
         persistAll(false);
         scheduleAutoSync(1200);
         renderNoteUI();
+      });
+
+      document.querySelectorAll('.chem-subtab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.activeChem = btn.dataset.chem === 'nao' ? 'nao' : 'pac';
+          renderAll();
+        });
       });
 
       document.querySelectorAll('#trendRangeBar .range-btn').forEach(btn => {
