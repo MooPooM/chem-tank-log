@@ -54,7 +54,7 @@
       min-height: 100dvh;
       margin: 0 auto;
       background: var(--bg);
-      padding: 7px 10px calc(12px + env(safe-area-inset-bottom));
+      padding: 6px 10px calc(10px + env(safe-area-inset-bottom));
       display: flex;
       flex-direction: column;
       gap: 6px;
@@ -70,7 +70,7 @@
       background: linear-gradient(145deg, var(--navy), var(--navy-2));
       color: #fff;
       border-radius: 14px;
-      padding: 10px 12px;
+      padding: 9px 12px;
       box-shadow: 0 6px 18px rgba(15, 41, 107, 0.16);
       display: flex;
       flex-direction: column;
@@ -160,7 +160,7 @@
 
     .date-nav-btn {
       width: 28px;
-      height: 29px;
+      height: 28px;
       border-radius: 8px;
       border: 1px solid rgba(255, 255, 255, 0.28);
       background: rgba(255, 255, 255, 0.14);
@@ -248,7 +248,7 @@
       color: var(--muted);
       font-weight: 700;
       font-size: 11px;
-      padding: 7px 2px;
+      padding: 6.5px 2px;
       border-radius: 9px;
       cursor: pointer;
       touch-action: manipulation;
@@ -277,7 +277,7 @@
       color: var(--muted);
       font-weight: 800;
       font-size: 12px;
-      padding: 7px 6px;
+      padding: 6.5px 6px;
       border-radius: 9px;
       cursor: pointer;
       touch-action: manipulation;
@@ -351,10 +351,10 @@
       background: var(--card);
       border: 1px solid var(--line);
       border-radius: 12px;
-      padding: 7px 10px;
+      padding: 6px 10px;
       display: flex;
       flex-direction: column;
-      gap: 4px;
+      gap: 3px;
       box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
       flex-shrink: 0;
     }
@@ -377,11 +377,11 @@
     .note-input-single {
       flex: 1 1 auto;
       min-width: 0;
-      height: 34px;
+      height: 32px;
       border: 1px solid #cbd5e1;
       border-radius: 9px;
       padding: 0 10px;
-      font-size: 13.5px;
+      font-size: 13px;
       color: var(--text);
       background: #fff;
       font-family: inherit;
@@ -398,7 +398,7 @@
       justify-content: space-between;
       align-items: center;
       gap: 8px;
-      font-size: 10.5px;
+      font-size: 10px;
       color: var(--muted);
     }
 
@@ -409,13 +409,13 @@
       display: flex;
       flex-direction: column;
       gap: 5px;
-      padding: 2px 0 0;
+      padding: 0;
       background: transparent;
     }
 
     .daily-sticky-actions .btn {
       min-height: 24px;
-      padding: 6.5px 12px;
+      padding: 7px 12px;
       font-size: 13px;
       line-height: 1.1;
       border-radius: 10px;
@@ -438,52 +438,90 @@
       grid-template-columns: 1fr 1.25fr;
       color: #fff;
       font-weight: 700;
-      font-size: 12.5px;
+      font-size: 12px;
       flex-shrink: 0;
     }
 
     .chem-banner > div { padding: 6px 10px; display: flex; align-items: center; }
     .chem-banner .name-pac { background: var(--pac-orange); justify-content: center; }
-    .chem-banner .rate-pac { background: var(--pac-green); justify-content: flex-end; font-size: 12px; }
+    .chem-banner .rate-pac { background: var(--pac-green); justify-content: flex-end; font-size: 11.5px; }
     .chem-banner .name-nao { background: var(--pac-orange); justify-content: center; font-size: 11.5px; text-align: center; }
-    .chem-banner .rate-nao { background: var(--nao-blue); justify-content: flex-end; font-size: 12px; }
+    .chem-banner .rate-nao { background: var(--nao-blue); justify-content: flex-end; font-size: 11.5px; }
 
-    .chem-table {
-      width: 100%;
-      height: 100%;
-      table-layout: fixed;
-      border-collapse: collapse;
+    .chem-grid-head {
+      display: grid;
+      grid-template-columns: 16% 16% 46% 22%;
+      align-items: center;
+      text-align: center;
+      flex-shrink: 0;
+      border-bottom: 1px solid #e2e8f0;
     }
 
-    .chem-table th,
-    .chem-table td {
-      padding: 4px 4px;
-      border-bottom: 1px solid #eef2f7;
-      text-align: center;
-      vertical-align: middle;
+    .chem-grid-head > div {
+      padding: 5px 3px;
+      font-size: 11.5px;
+      font-weight: 800;
       white-space: nowrap;
       overflow: hidden;
+      text-overflow: ellipsis;
     }
 
-    .chem-table thead th.pac-th { background: #dcfce7; color: #166534; font-size: 12px; font-weight: 800; padding: 5px 4px; }
-    .chem-table thead th.nao-th { background: #e0f2fe; color: #075985; font-size: 12px; font-weight: 800; padding: 5px 4px; }
-    .chem-table thead th.col-cons { font-size: 10.5px; letter-spacing: -0.2px; }
+    .chem-grid-head.pac-th > div { background: #dcfce7; color: #166534; }
+    .chem-grid-head.nao-th > div { background: #e0f2fe; color: #075985; }
+    .chem-grid-head .col-cons { font-size: 10.5px; }
 
-    .chem-table col.c-time { width: 15%; }
-    .chem-table col.c-plan { width: 16%; }
-    .chem-table col.c-actual { width: 46%; }
-    .chem-table col.c-cons { width: 23%; }
+    .chem-grid-body {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: grid;
+      grid-template-rows: repeat(4, minmax(0, 1fr));
+    }
+
+    .chem-row {
+      display: grid;
+      grid-template-columns: 16% 16% 46% 22%;
+      align-items: center;
+      text-align: center;
+      padding: 2px 4px;
+      border-bottom: 1px solid #eef2f7;
+      min-height: 0;
+    }
+
+    .chem-row:last-child { border-bottom: 0; }
+
+    .chem-cell-time {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text);
+      white-space: nowrap;
+    }
+
+    .chem-cell-plan {
+      font-size: 13px;
+      font-weight: 600;
+      color: #334155;
+      white-space: nowrap;
+    }
+
+    .chem-cell-cons {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 0;
+    }
 
     .actual-control {
       display: flex;
       align-items: center;
       justify-content: center;
-      gap: 3px;
+      gap: 4px;
+      width: 100%;
+      padding: 0 2px;
     }
 
     .step-btn {
-      width: 28px;
-      height: 33px;
+      width: 30px;
+      height: 36px;
       border-radius: 8px;
       border: 1px solid #cbd5e1;
       background: #f8fafc;
@@ -492,22 +530,27 @@
       font-weight: 700;
       cursor: pointer;
       touch-action: manipulation;
-      flex: 0 0 28px;
+      flex: 0 0 30px;
       padding: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
     }
 
+    .step-btn:active { background: #e2e8f0; }
+
     .actual-input {
-      width: 100%;
+      flex: 1 1 auto;
       min-width: 0;
-      height: 33px;
+      height: 36px;
       border-radius: 8px;
       border: 1px solid #cbd5e1;
       background: #fff;
       color: var(--text);
       text-align: center;
-      font-size: 15.5px;
+      font-size: 15px;
       font-weight: 700;
-      padding: 0 2px;
+      padding: 0 4px;
       outline: none;
     }
 
@@ -530,11 +573,12 @@
       background: var(--warn-bg);
       color: var(--warn-fg);
       border: 1px solid #fde68a;
-      font-size: 10.5px;
+      font-size: 10px;
       font-weight: 700;
+      white-space: nowrap;
     }
 
-    .cons-val { font-weight: 700; color: var(--saved-fg); font-size: 12.5px; }
+    .cons-val { font-weight: 700; color: var(--saved-fg); font-size: 13px; }
     .cons-val.over-plan { color: var(--danger); font-weight: 700; }
     .diff-over { color: var(--danger); }
 
@@ -544,9 +588,16 @@
       align-items: center;
       gap: 6px;
       padding: 6px 10px;
-      font-size: 11.5px;
-      flex-wrap: wrap;
+      font-size: 11px;
+      flex-wrap: nowrap;
       flex-shrink: 0;
+      border-top: 1px solid #e2e8f0;
+    }
+
+    .chem-footer > div {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     .chem-footer.pac-ft { background: var(--pac-tint); }
@@ -559,6 +610,7 @@
       color: #334155;
       font-weight: 700;
       font-size: 10.5px;
+      flex-shrink: 0;
     }
     .status-tag.over-plan { background: #fee2e2; color: #b91c1c; }
 
@@ -1758,18 +1810,16 @@
             }
 
             return `
-              <tr>
-                <td><strong>${t}</strong></td>
-                <td>${planDisplay}</td>
-                <td>
-                  <div class="actual-control">
-                    <button type="button" class="step-btn" data-chem="${activeCfg.key}" data-idx="${idx}" data-delta="-1">−</button>
-                    <input type="number" inputmode="numeric" class="actual-input ${cls}" data-chem="${activeCfg.key}" data-idx="${idx}" value="${rawVal}" placeholder="—"${titleAttr} />
-                    <button type="button" class="step-btn" data-chem="${activeCfg.key}" data-idx="${idx}" data-delta="1">+</button>
-                  </div>
-                </td>
-                <td>${consHtml}</td>
-              </tr>
+              <div class="chem-row">
+                <div class="chem-cell-time">${t}</div>
+                <div class="chem-cell-plan">${planDisplay}</div>
+                <div class="actual-control">
+                  <button type="button" class="step-btn" data-chem="${activeCfg.key}" data-idx="${idx}" data-delta="-1">−</button>
+                  <input type="number" inputmode="numeric" class="actual-input ${cls}" data-chem="${activeCfg.key}" data-idx="${idx}" value="${rawVal}" placeholder="—"${titleAttr} />
+                  <button type="button" class="step-btn" data-chem="${activeCfg.key}" data-idx="${idx}" data-delta="1">+</button>
+                </div>
+                <div class="chem-cell-cons">${consHtml}</div>
+              </div>
             `;
           }).join('');
 
@@ -1779,23 +1829,13 @@
                 <div class="${activeCfg.bannerName}">${activeCfg.label}</div>
                 <div class="${activeCfg.bannerRate}">${activeCfg.rate} L / 4 hr (${lph} LPH)</div>
               </div>
-              <table class="chem-table">
-                <colgroup>
-                  <col class="c-time" />
-                  <col class="c-plan" />
-                  <col class="c-actual" />
-                  <col class="c-cons" />
-                </colgroup>
-                <thead>
-                  <tr>
-                    <th class="${activeCfg.thClass}">Time</th>
-                    <th class="${activeCfg.thClass}">Plan</th>
-                    <th class="${activeCfg.thClass}">Actual</th>
-                    <th class="${activeCfg.thClass} col-cons">Consumption</th>
-                  </tr>
-                </thead>
-                <tbody>${rowsHtml}</tbody>
-              </table>
+              <div class="chem-grid-head ${activeCfg.thClass}">
+                <div>Time</div>
+                <div>Plan</div>
+                <div>Actual</div>
+                <div class="col-cons">Consumption</div>
+              </div>
+              <div class="chem-grid-body">${rowsHtml}</div>
               <div class="chem-footer ${activeCfg.ftClass}">
                 <div>
                   ใช้จริง: <strong>${hasAny ? calc.totalCons + ' L' : '—'}</strong> •
